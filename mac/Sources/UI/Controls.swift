@@ -186,30 +186,32 @@ struct LCD: View, Equatable {
     var body: some View {
         let text = String(String(value).suffix(3)).leftPad(3)
         HStack(alignment: .bottom, spacing: 7) {
-            HStack(spacing: 5) {
-                ForEach(Array(text.enumerated()), id: \.offset) { _, ch in
-                    Canvas { ctx, sz in
-                        let s = sz.height / 71
-                        let lit = ch == " " ? "" : Self.digits[Int(String(ch))!]
-                        ctx.transform = CGAffineTransform(a: 1, b: 0, c: -0.12, d: 1, tx: 4, ty: 0)
-                        for (k, poly) in Self.segs {
-                            var p = Path()
-                            p.addLines(poly.map { CGPoint(x: $0.x * s, y: $0.y * s) })
-                            p.closeSubpath()
-                            let on = lit.contains(k)
-                            if on {
-                                ctx.drawLayer { l in
-                                    l.addFilter(.shadow(color: Color(hex: "#ff7a10").opacity(0.7), radius: 2.5))
-                                    l.fill(p, with: .color(Color(hex: "#ff9a2e")))
-                                }
-                            } else {
-                                ctx.fill(p, with: .color(Color(hex: "#ff8a1e").opacity(0.08)))
+            // One canvas for the three digits, with room round them: the slant and the glow reach
+            // past each digit's box, and a canvas would cut them off with a hard edge.
+            Canvas { ctx, sz in
+                let m: CGFloat = 5, s = 33.0 / 71
+                for (i, ch) in text.enumerated() {
+                    let lit = ch == " " ? "" : Self.digits[Int(String(ch))!]
+                    var c = ctx
+                    // Slanted like a calculator's: the top leans right.
+                    c.transform = CGAffineTransform(a: 1, b: 0, c: -0.12, d: 1, tx: m + CGFloat(i) * 24 + 4, ty: m)
+                    for (k, poly) in Self.segs {
+                        var p = Path()
+                        p.addLines(poly.map { CGPoint(x: $0.x * s, y: $0.y * s) })
+                        p.closeSubpath()
+                        if lit.contains(k) {
+                            c.drawLayer { l in
+                                l.addFilter(.shadow(color: Color(hex: "#ff7a10").opacity(0.7), radius: 2.5))
+                                l.fill(p, with: .color(Color(hex: "#ff9a2e")))
                             }
+                        } else {
+                            c.fill(p, with: .color(Color(hex: "#ff8a1e").opacity(0.08)))
                         }
                     }
-                    .frame(width: 19, height: 33)
                 }
             }
+            .frame(width: 3 * 19 + 2 * 5 + 10, height: 33 + 10)
+            .padding(-5)
             Text(unit).font(.mono(9, .bold)).tracking(0.9).foregroundStyle(Color(hex: unit == "BPM" ? "#ff9a2e" : "#ffb45e").opacity(0.75))
                 .frame(width: 34, alignment: .leading).padding(.bottom, 1)
         }

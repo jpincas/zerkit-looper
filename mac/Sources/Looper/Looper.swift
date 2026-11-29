@@ -19,7 +19,11 @@ final class Looper: ObservableObject {
 
     @Published var page: Page = .looper
     @Published var jam = false                    // no track selected (the Jam button)
-    @Published var notePanel = false              // the keyboard / kit pads under the panel
+    @Published var notePanel = false {            // the keyboard / kit pads under the panel
+        didSet { if notePanel != oldValue { onNotePanel?(notePanel) } }
+    }
+    /// The window makes room for the playing panel (it grows, rather than the panel shrinking).
+    var onNotePanel: ((Bool) -> Void)?
     @Published var shiftLatch = false             // the on-screen Shift: holds for the next press
     @Published var shiftKey = false               // the computer's Shift key
     var circuitShift = false                      // the Circuit's Shift

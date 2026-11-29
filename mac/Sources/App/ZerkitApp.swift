@@ -60,6 +60,19 @@ struct RootView: View {
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.title = ""
+            // The playing panel opens below the looper: the window grows down to make room (as far as
+            // the screen allows) and shrinks back when it closes, so the looper keeps its size.
+            looper.onNotePanel = { [weak window] open in
+                guard let window else { return }
+                var f = window.frame
+                let dh = open ? KeysArea.height : -KeysArea.height
+                if let screen = window.screen?.visibleFrame, open { f.size.height = min(f.height + dh, f.maxY - screen.minY) }
+                else { f.size.height += dh }
+                f.origin.y = window.frame.maxY - f.height
+                window.setFrame(f, display: true, animate: false)
+                Log.info("playing panel \(open ? "open" : "closed"): window \(Int(f.width)) x \(Int(f.height))")
+            }
+            if LaunchOptions.flag("--open-keys") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { looper.notePanel = true } }
             if let path = LaunchOptions.value("--snapshot") {
                 let looper = self.looper
                 Snapshotter.run(render: {
@@ -94,7 +107,7 @@ struct PanelStack: View {
             PanelView(col: col).frame(width: w, height: PanelView.height(col: col))
             if looper.notePanel { KeysArea().frame(width: w) }
         }
-        .frame(width: size.width, height: size.height)       // centred, the panel's colour all round
+        .frame(width: size.width, height: size.height, alignment: .top)   // centred across, from the top
     }
 }
 
