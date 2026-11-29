@@ -52,7 +52,9 @@ final class Circuit {
     private var lastBright: [Int] = []
     private var shift = false
     private var tempoHeld = false, tempoTurned = false
-    private var lastFilter: Int?
+    /// The master filter knob's position, 0-255 (see filterReport), and its last 7-bit report.
+    private var filterPos: Int?
+    private var filterRaw = 0
     private var knobFilter: Double?
     private var filterWaiting = false
     private var timer: Timer?
@@ -109,9 +111,7 @@ final class Circuit {
     private var dialogTurn = 0
     private func dialogInput(_ s: UInt8, _ a: Int, _ b: Int) {
         if s == 0xBE && a == 9 {
-            let d = lastFilter.map { b - $0 } ?? 0
-            lastFilter = b
-            dialogTurn += d
+            dialogTurn += filterReport(b).d
             while abs(dialogTurn) >= 2 { looper.dialogMove(dialogTurn > 0 ? 1 : -1); dialogTurn -= dialogTurn > 0 ? 2 : -2 }
             return
         }
@@ -188,29 +188,50 @@ final class Circuit {
         l.setVolume(k, l.audio.vol[k] + Double(delta) * 0.02)                       // the knob above each track
     }
 
+    /// A report from the master filter knob: its position 0-255, the change since the last one,
+    /// and the position before (nil: the first report). Its value runs 0-255 (the detent at 128),
+    /// but the firmware sends only the low 7 bits, so the top bit is followed from the movement: a
+    /// step between 127 and 0 crosses the middle. The first report is taken to be near the
+    /// detent; if that was the wrong half, the first crossing of the middle shows it (the position
+    /// would leave 0-255) and puts it right.
+    private func filterReport(_ b: Int) -> (pos: Int, d: Int, prev: Int?) {
+        guard let prev = filterPos else {
+            let pos = b < 64 ? 128 + b : b
+            filterPos = pos
+            filterRaw = b
+            return (pos, 0, nil)
+        }
+        var d = b - filterRaw
+        if d > 63 { d -= 128 } else if d < -64 { d += 128 }
+        var pos = prev + d
+        if pos > 255 { pos -= 128 } else if pos < 0 { pos += 128 }
+        filterPos = pos
+        filterRaw = b
+        return (pos, d, prev)
+    }
+
     /// The master filter knob: the filter follows its position, so the centre detent is "off". With
     /// Shift it turns the click level, with Tempo held the tempo (Shift too: swing). After those (or
     /// the filter moved on screen) the filter picks up only once the knob comes round to it, or
     /// straight away in the detent, which is always "off".
-    private func filterKnob(_ pos: Int) {
+    private func filterKnob(_ b: Int) {
         let l = looper
-        let prev = lastFilter, d = prev.map { pos - $0 } ?? 0
-        lastFilter = pos
+        let (pos, d, prev) = filterReport(b)
         if tempoHeld {
             if d != 0 { shift ? l.swing(Double(d)) : l.tempo(Double(d)); tempoTurned = true; knobFilter = nil }
             return
         }
         if shift {
             knobFilter = nil
-            if prev == nil || pos == 0 || pos == 127 { return l.setClickLevel(Double(pos) / 127) }
-            if d != 0 { l.setClickLevel(l.levels.click + Double(d) / 127) }
+            if prev == nil || pos == 0 || pos == 255 { return l.setClickLevel(Double(pos) / 255) }
+            if d != 0 { l.setClickLevel(l.levels.click + Double(d) / 255) }
             return
         }
         // In its detent the knob always means "off", whatever the filter was doing (it may jump).
-        let detent = abs(Double(pos) - 63.5) <= 2
+        let detent = abs(Double(pos) - 128) <= 4
         if let prev, knobFilter != l.levels.filter, !detent {
-            let at = l.levels.filter * 127
-            if abs(Double(pos) - at) > 2 && (Double(prev) - at) * (Double(pos) - at) > 0 {   // not reached yet
+            let at = l.levels.filter * 255
+            if abs(Double(pos) - at) > 4 && (Double(prev) - at) * (Double(pos) - at) > 0 {   // not reached yet
                 if !filterWaiting { Log.info("filter knob at \(pos) waits for the filter at \(Int(at.rounded()))") }
                 filterWaiting = true
                 return
@@ -218,16 +239,14 @@ final class Circuit {
         }
         if filterWaiting { Log.info("filter knob picked up at \(pos)\(detent ? " (detent)" : "")") }
         filterWaiting = false
-        l.setFilter(detent ? 0.5 : Double(pos) / 127)
+        l.setFilter(detent ? 0.5 : Double(pos) / 255)
         knobFilter = l.levels.filter
     }
 
     // Settings (the cog): the master filter knob moves through its list, a step per 2 positions;
     // the track buttons pick its page, Octave ▲ ▼ move, Play picks, Clear deletes.
     private func settingsKnob(_ b: Int) {
-        let d = lastFilter.map { b - $0 } ?? 0
-        lastFilter = b
-        settingsTurn += d
+        settingsTurn += filterReport(b).d
         while abs(settingsTurn) >= 2 {
             looper.settingsMove(settingsTurn > 0 ? 1 : -1)
             settingsTurn -= settingsTurn > 0 ? 2 : -2

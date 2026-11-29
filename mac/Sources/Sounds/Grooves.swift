@@ -8,6 +8,7 @@ struct Groove {
     let bpm: Double
     let swing: Double
     let kit: String
+    let set: Int                       // a groove and its variations share a set
     let bars: Int
     let notes: [(Double, Int, Int)]   // beat, GM drum note, velocity
     let fill: [(Double, Int, Int)]
@@ -15,10 +16,12 @@ struct Groove {
     static let kindCodes = [PadColor.amber, PadColor.yellow, PadColor.purple, PadColor.blue]   // on the Circuit's pads
     static let kindColors = kindCodes.map(PadColor.screen)                                      // the same on screen
 
-    /// A kit's grooves (indexes into all): those made for it, or every groove for a kit with none.
+    /// A kit's grooves (indexes into all), set by set: those made for it, or for a kit with none,
+    /// the first of every set.
     static func forKit(_ kit: String) -> [Int] {
         let mine = all.indices.filter { all[$0].kit == kit }
-        return mine.isEmpty ? Array(all.indices) : mine
+        let list = mine.isEmpty ? all.indices.filter { i in !all.indices.contains { $0 < i && all[$0].set == all[i].set } } : mine
+        return list.sorted { (all[$0].set, $0) < (all[$1].set, $1) }
     }
 
     static let all: [Groove] = {
@@ -37,7 +40,7 @@ struct Groove {
         }
         return list.map { g in
             Groove(name: g["name"] as? String ?? "", row: g["row"] as? Int ?? 0, bpm: g["bpm"] as? Double ?? 120,
-                   swing: g["swing"] as? Double ?? 50, kit: g["kit"] as? String ?? "", bars: g["bars"] as? Int ?? 1,
+                   swing: g["swing"] as? Double ?? 50, kit: g["kit"] as? String ?? "", set: g["set"] as? Int ?? -1, bars: g["bars"] as? Int ?? 1,
                    notes: notes(g["notes"]), fill: notes(g["fill"]))
         }
     }()

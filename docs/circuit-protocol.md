@@ -20,7 +20,7 @@ MIDI instruments.
 | Pad press | `9E pad velocity` | pad 0–31, velocity-sensitive |
 | Pad release | `8E pad 00` | |
 | Macro knob 1–8 | `BE (1..8) value` | **relative**: 7-bit two's complement, so 1 = +1 and 127 = −1 |
-| Master filter / Master volume | `BE 9 value` / `BE 10 value` | volume (CC 10) reports an **absolute** position; the filter (CC 9) is assumed to as well |
+| Master filter / Master volume | `BE 9 value` / `BE 10 value` | volume (CC 10) reports an **absolute** position. The filter (CC 9) does too, but its value runs 0–255 (detent at 128) and only the low 7 bits are sent: it wraps in the middle, so the Mac app follows the top bit from the knob's movement |
 | Health report | `BE 64 gate` | after every message; bit 2 = stock MIDI gate closed. Ignore it in the app |
 
 Button ids (from CIRCUIT-HACKS-RC, confirmed on hardware for Record, Play, Synth 1/2, MIDI 1/2,

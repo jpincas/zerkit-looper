@@ -170,7 +170,9 @@ def pack(notes, swing, length):
     return sorted(out)
 
 
-def extract(path, nudge=0):
+def extract(path, nudge=0, n=1):
+    """The performance's n most typical 2-bar grooves (the first the most typical; the others its
+    variations, each a little unlike those before), each with a fill."""
     bpm, notes = read(path)
     notes = centre(notes, nudge)
     bars = int(notes[-1][0] // BPB)
@@ -179,8 +181,17 @@ def extract(path, nudge=0):
     busy = statistics.median(len(w) for w in wins.values())
     starts = [s for s in starts if len(wins[s]) >= 0.8 * busy]   # not a break or a breakdown
     feats = {s: features(w, 2 * BPB) for s, w in wins.items()}
-    best = min(starts, key=lambda s: sum(dist(feats[s], feats[o]) for o in starts))
-    groove = wins[best]
+    ranked = sorted(starts, key=lambda s: sum(dist(feats[s], feats[o]) for o in starts))
+    picks = []
+    for gap in (0.2, 0.1, 0.0):                   # unlike the ones picked, as far as there are
+        for st in ranked:
+            if len(picks) < n and st not in picks and all(dist(feats[st], feats[o]) >= gap for o in picks):
+                picks.append(st)
+    return [one(notes, bars, wins[st], bpm, i) for i, st in enumerate(picks)]
+
+
+def one(notes, bars, groove, bpm, rank):
+    """A groove of a performance and its fill (the rank-th most unlike it)."""
     swing = swing_of(groove)
 
     # The fill: a bar followed by a crash on the next downbeat, as unlike the groove as can be.
@@ -192,7 +203,7 @@ def extract(path, nudge=0):
     def score(bar):
         w = window(notes, bar * BPB + BPB - FILL, FILL)
         return min(dist(features(w, FILL), t) for t in typical) + 0.03 * sum(n in TOMS or n == 38 for _, n, _ in w)
-    fbar = max(cands, key=score)
+    fbar = sorted(cands, key=score, reverse=True)[rank % len(cands)]
     fill = window(notes, fbar * BPB, BPB) + [(b + BPB, n, v) for b, n, v in landed(fbar)]
     return bpm, swing, pack(groove, swing, 2 * BPB), pack(fill, swing, BPB + 1)
 
@@ -645,7 +656,7 @@ PERCUSSION = [
         (36, '9.....9.....'),
         (44, '.........7899'),
     ]),
-    ('Samba', 100, 56, 'Percussion', [
+    ('Batucada', 100, 56, 'Percussion', [
         (36, '6.......9....... 6.......9.......'),
         (40, '7357735773577357 7357735773577357'),
         (45, '9..9..9...9.9... 9..9..9...9.9...'),
@@ -715,6 +726,74 @@ PERCUSSION = [
 ]
 
 
+# ---- variations of a programmed groove: a set of 4 is it, busier, a moved kick, stripped back ----
+
+TIME = {42, 44, 46, 51, 54}                        # the time-keepers (hats, ride, shaker)
+TIME_PERCUSSION = {46, 51, 54, 40}                 # on the Percussion kit: shaker, cabasa, triangle, tambourine
+
+
+def busier(notes, time, perc=False):
+    """Busier: a closed hat (on the Percussion kit, the shaker) on every 16th no time-keeper plays,
+    open accents on the and-of-4s if those were all taken, and ghost snares (congas) before the
+    backbeats."""
+    hat, accent, ghost = (46, 54, 38) if perc else (42, 46, 38)
+    taken = {round(b * 4) for b, n, v in notes if n in time}
+    out = [list(x) for x in notes]
+    free = [st for st in range(32) if st not in taken]
+    for st in free:
+        out.append([st / 4, hat, 56 if st % 2 else 70])
+    if not free:
+        out = [x for x in out if not (x[1] in time and round(x[0] * 4) in (14, 30))] + [[3.5, accent, 100], [7.5, accent, 100]]
+    for b in (1.75, 5.75, 7.25):
+        if not any(n == ghost and abs(x - b) < 0.01 for x, n, _ in out):
+            out.append([b, ghost, 50])
+    return sorted(out)
+
+
+def pickup(notes, perc=False):
+    """A short pickup at the end of bar 2: toms (congas and bongos on the Percussion kit)."""
+    hi, lo = (37, 38) if perc else (45, 43)
+    out = [list(x) for x in notes if x[0] < 7]
+    return sorted(out + [[7.0, hi, 90], [7.25, hi, 80], [7.5, lo, 95], [7.75, lo, 105]])
+
+
+def moved_kick(notes, kick=36):
+    """The kick pushed: a pickup into beat 3 of bar 2, an and-of-4 in it, and one off beat 2."""
+    out = [list(x) for x in notes if not (x[1] == kick and abs(x[0] - 6) < 0.01)]
+    for b, v in ((5.75, 98), (6.5, 112), (7.5, 84), (1.75, 70)):
+        if not any(n == kick and abs(x - b) < 0.01 for x, n, _ in out):
+            out.append([b, kick, v])
+    return sorted(out)
+
+
+def stripped(notes, time, kick=36):
+    """Back to the bones: no ghost notes, the time-keepers on 8ths only, and bar 2's kick sparse."""
+    out = []
+    for b, n, v in notes:
+        if v < 50:
+            continue
+        if n in time and abs(b * 2 - round(b * 2)) > 0.01:
+            continue
+        if n == kick and b >= 4 and abs(b - round(b)) > 0.01:
+            continue
+        out.append([b, n, v])
+    return out if len(out) >= 4 else [list(x) for x in notes if x[2] >= 30]
+
+
+def variations(notes, kit):
+    perc = kit == 'Percussion'
+    time = TIME_PERCUSSION if perc else TIME
+    tries = [busier(notes, time, perc), moved_kick(notes), stripped(notes, time),
+             pickup(notes, perc), busier(moved_kick(notes), time, perc), pickup(stripped(notes, time), perc)]
+    out, seen = [], {tuple(map(tuple, sorted(notes)))}
+    for v in tries:                                  # three, each unlike the groove and each other
+        key = tuple(map(tuple, sorted(v)))
+        if key not in seen and len(out) < 3:
+            seen.add(key)
+            out.append(v)
+    return out
+
+
 def fill_of(parts):
     """A fill bar: each part one bar long, plus an optional last character, its landing on the
     next downbeat."""
@@ -743,15 +822,31 @@ def show(name, notes, length):
 
 def main():
     root = Path(sys.argv[1])
-    grooves = []
+    PER_KIT = 32                                       # a kit's page: all 32 pads
+    kits = {}
     for row, name, path, kit, *nudge in PICKS:
-        bpm, swing, notes, fill = extract(root / path, *nudge)
-        grooves.append({'name': name, 'row': row, 'bpm': bpm, 'swing': swing, 'kit': kit, 'bars': 2, 'notes': notes, 'fill': fill})
-    for name, bpm, swing, kit, notes, fill in ELECTRONIC:
-        n = grid(notes, 2 * BPB)
-        grooves.append({'name': name, 'row': 3, 'bpm': bpm, 'swing': swing, 'kit': kit, 'bars': 2, 'notes': n, 'fill': fill_of(fill)})
-    for name, bpm, swing, kit, notes, fill in PERCUSSION:
-        grooves.append({'name': name, 'row': 1, 'bpm': bpm, 'swing': swing, 'kit': kit, 'bars': 2, 'notes': grid(notes, 2 * BPB), 'fill': fill_of(fill)})
+        kits.setdefault(kit, []).append(name)
+    for name, bpm, swing, kit, *_ in ELECTRONIC + PERCUSSION:
+        kits.setdefault(kit, []).append(name)
+    def count(kit, name):                              # how many in its set: 32 over the kit's grooves
+        names = kits[kit]
+        return PER_KIT // len(names) + (names.index(name) < PER_KIT % len(names))
+
+    grooves, sets = [], 0
+    def add(name, row, kit, bpm, swing, notes, fill, k):
+        grooves.append({'name': name if k == 0 else f'{name} {k + 1}', 'row': row, 'bpm': bpm, 'swing': swing, 'kit': kit,
+                        'bars': 2, 'notes': notes, 'fill': fill, 'set': sets})
+    for row, name, path, kit, *nudge in PICKS:
+        for k, (bpm, swing, notes, fill) in enumerate(extract(root / path, *(nudge or [0]), n=count(kit, name))):
+            add(name, row, kit, bpm, swing, notes, fill, k)
+        sets += 1
+    for rows, group in ((3, ELECTRONIC), (1, PERCUSSION)):
+        for name, bpm, swing, kit, notes, fill in group:
+            n, f = grid(notes, 2 * BPB), fill_of(fill)
+            for k, v in enumerate([n] + variations(n, kit)):
+                if k < count(kit, name):
+                    add(name, rows, kit, bpm, swing, v, f, k)
+            sets += 1
 
     if '--show' in sys.argv:
         for g in grooves:
@@ -759,16 +854,19 @@ def main():
             show('groove', g['notes'], 2 * BPB)
             show('fill', g['fill'], BPB + 1)
 
-    # The first 32 (24 recorded, 8 programmed) keep their places: the browser shows those on its
-    # 32 pads. The rest follow, for the kits' own pages.
-    first = set(range(24)) | set(range(len(PICKS), len(PICKS) + 8))
-    order = sorted((g for i, g in enumerate(grooves) if i in first), key=lambda g: g['row']) \
-        + sorted((g for i, g in enumerate(grooves) if i not in first), key=lambda g: (g['kit'], g['row']))
+    # The browser's 32 (the first of each of the first 24 recorded and 8 programmed sets) keep
+    # their places: it shows those on its 32 pads. The rest follow, for the Mac's kit pages, which
+    # show a kit's grooves set by set (`set`).
+    firsts = [g for g in grooves if g['set'] < 24 + 0 and g['name'] in [p[1] for p in PICKS[:24]]] \
+        + [g for g in grooves if g['name'] in [e[0] for e in ELECTRONIC[:8]]]
+    rest = [g for g in grooves if not any(g is f for f in firsts)]
+    order = sorted(firsts, key=lambda g: g['row']) + sorted(rest, key=lambda g: (g['kit'], g['set']))
     body = ',\n'.join('  ' + json.dumps(g, separators=(',', ':')) for g in order)
     OUT.write_text(
         '// Generated by tools/build_grooves.py: don\'t edit. The recorded grooves are from the Groove MIDI\n'
         '// Dataset (Magenta, CC BY 4.0); the electronic and percussion ones are programmed. Each names\n'
-        '// the kit it was made for (that kit\'s page shows it). Notes: [beat, GM drum note, velocity].\n'
+        '// the kit it was made for and its set (a groove and its variations). Notes: [beat, GM drum\n'
+        '// note, velocity].\n'
         f'export default [\n{body},\n];\n')
     print(f'wrote {OUT} ({OUT.stat().st_size} bytes, {len(order)} grooves)')
 

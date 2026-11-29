@@ -138,9 +138,13 @@ extension Looper {
     var grooveCards: Cards {
         cardsFor("grooves") { c in
             c.items = { [unowned self] in
-                Groove.forKit(inst(engine.selected).name).map { i in
+                // Each set (a groove and its variations) in its own colour, four colours round.
+                var sets: [Int] = []
+                return Groove.forKit(inst(engine.selected).name).map { i in
                     let g = Groove.all[i]
-                    return .init(key: String(i), name: g.name, color: Groove.kindColors[g.row], code: Groove.kindCodes[g.row])
+                    if sets.last != g.set { sets.append(g.set) }
+                    let c = (sets.count - 1) % 4
+                    return .init(key: String(i), name: g.name, color: Groove.kindColors[c], code: Groove.kindCodes[c])
                 }
             }
             c.current = { [unowned self] in engine.tracks[engine.selected].groove == Groove.all[Int($0)!].name }
