@@ -47,8 +47,10 @@ The FX pedalboard is a board too. A new plugin is a new `zk::Plugin` and a new `
   either. The projects folder is `~/Music/Zerkit` (Dev: `~/Music/Zerkit Dev`), changeable in
   Settings › Folder; your own kits and instruments live in it, as before.
 - Left in the browser: the Circuit firmware patcher (patch the Circuit once there) and the guide.
-- What moves with time on screen (playheads, lights) is Core Animation layers, outside SwiftUI:
-  about 7% of a core while playing.
+- What moves with time on screen (playheads, lights) is Core Animation layers, outside SwiftUI,
+  updated by a display link. A playhead is handed its speed and cycle and the window server glides
+  it at the screen's rate, so nothing the app is busy with can make it stutter; each frame only
+  checks it's within half a pixel of the audio clock. About 11% of a core while playing.
 
 ## Building
 

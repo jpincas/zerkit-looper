@@ -1,13 +1,19 @@
 import AppKit
 import SwiftUI
 
-// The parts of the panel that move with time (playheads, lights) are Core Animation layers moved by
-// the display tick, outside SwiftUI: redrawing SwiftUI's view tree 60 times a second to move a line
-// costs a third of a core; moving a layer costs nothing.
+// The parts of the panel that move with time (playheads, lights) are Core Animation layers updated
+// by the display tick, outside SwiftUI: redrawing SwiftUI's view tree every frame to move a line
+// costs a third of a core. A playhead isn't even moved by the tick: it's given its speed and its
+// cycle, and the window server glides it at the screen's own rate, so nothing the app is busy with
+// (a redraw, a save) can make it stutter. The tick only checks it's still where it should be.
 
 /// Every live layer on screen; the display tick updates them all.
 final class Live {
     static let shared = Live()
+    /// The host time the frame being drawn will be on screen.
+    var seen = 0.0
+    /// Sets the looper's clock to a host time, to ask where something will be a moment later.
+    var pin: (Double) -> Void = { _ in }
     private var views = NSHashTable<LiveNSView>.weakObjects()
     func add(_ v: LiveNSView) { views.add(v) }
     func tick() {
@@ -20,6 +26,9 @@ final class Live {
 
 class LiveNSView: NSView {
     var onUpdate: (LiveNSView) -> Void = { _ in }
+    /// A playhead's glide: when it was at 0, how many times across a second, between which xs.
+    struct Glide { var begin: Double, rate: Double, x0: CGFloat, x1: CGFloat }
+    var glide: Glide?
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
@@ -72,17 +81,50 @@ private struct LiveLineRep: NSViewRepresentable {
         let fraction = self.fraction, color = self.color, width = self.width, inset = self.inset
         v.onUpdate = { v in
             guard let line = v.layer?.sublayers?.first else { return }
-            if let f = fraction() {
-                line.isHidden = false
-                line.backgroundColor = color().cgColor
-                let scale = v.window?.backingScaleFactor ?? 2
-                let x = ((inset + CGFloat(f) * (v.bounds.width - inset)) * scale).rounded() / scale
-                line.frame = CGRect(x: x, y: 0, width: width, height: v.bounds.height)
-            } else {
+            guard let f = fraction() else {
                 line.isHidden = true
+                line.removeAnimation(forKey: "glide")
+                v.glide = nil
+                return
             }
+            line.isHidden = false
+            line.backgroundColor = color().cgColor
+            line.anchorPoint = .zero
+            line.bounds = CGRect(x: 0, y: 0, width: width, height: v.bounds.height)
+            let x0 = inset, x1 = v.bounds.width, seen = Live.shared.seen
+            func x(_ f: Double) -> CGFloat { x0 + CGFloat(f) * (x1 - x0) }
+
+            // Still gliding where it should be (within half a pixel)? Then leave it be.
+            if let g = v.glide, g.x0 == x0, g.x1 == x1 {
+                var d = f - (seen - g.begin) * g.rate
+                d -= d.rounded()
+                if abs(d) * Double(x1 - x0) * Double(v.window?.backingScaleFactor ?? 2) < 0.5 { return }
+            }
+            // Its speed: where it will be a moment later (past the end, it comes round).
+            let dt = 0.02
+            Live.shared.pin(seen + dt)
+            let later = fraction()
+            Live.shared.pin(seen)
+            line.removeAnimation(forKey: "glide")
+            v.glide = nil
+            line.position = CGPoint(x: x(f), y: 0)
+            guard let later else { return }
+            var df = later - f
+            if df < 0 { df += 1 }
+            let rate = df / dt
+            guard rate > 1e-4, rate < 20 else { return }      // standing still, or a jump
+            let begin = seen - f / rate
+            let a = CABasicAnimation(keyPath: "position.x")
+            a.fromValue = x(0)
+            a.toValue = x(1)
+            a.duration = 1 / rate
+            a.repeatCount = .infinity
+            a.beginTime = line.convertTime(begin, from: nil)
+            a.isRemovedOnCompletion = false
+            line.add(a, forKey: "glide")
+            v.glide = .init(begin: begin, rate: rate, x0: x0, x1: x1)
         }
-        v.update()
+        // Placed by the next screen frame (which knows when it's seen), not now.
     }
 }
 

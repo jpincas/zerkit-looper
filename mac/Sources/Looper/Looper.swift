@@ -112,7 +112,7 @@ final class Looper: ObservableObject {
         let tick = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in self?.tickEngine() }
         RunLoop.main.add(tick, forMode: .common)
         tickTimer = tick
-        let fr = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.displayFrame() }
+        let fr = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.displayFrame(seen: HostClock.now) }
         RunLoop.main.add(fr, forMode: .common)
         frameTimer = fr
         startMIDI()
@@ -130,6 +130,9 @@ final class Looper: ObservableObject {
 
     /// A screen frame, from the display link: `seen` is the host time it will be on screen.
     func displayFrame(seen: Double) {
+        let audio = self.audio
+        Live.shared.seen = seen
+        Live.shared.pin = { audio.pinnedNow = audio.audioTime(host: $0) }
         audio.pinnedNow = audio.audioTime(host: seen)
         displayFrame()
         audio.pinnedNow = nil
