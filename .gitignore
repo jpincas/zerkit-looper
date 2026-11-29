@@ -14,3 +14,5 @@ __pycache__/
 
 # Native Mac app
 mac/core/build*/
+mac/.build/
+mac/build/

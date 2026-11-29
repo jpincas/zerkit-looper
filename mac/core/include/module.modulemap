@@ -1,0 +1,4 @@
+module ZerkitCore {
+  header "zerkit.h"
+  export *
+}
