@@ -198,9 +198,11 @@ class SamplerPool {
 
 // ---- recorded clips (audio tracks) -----------------------------------------------------------------
 
+// A clip plays at unity, from an offset (in output frames), re-sampled if it was recorded at
+// another rate than the output's.
 struct ClipVoice {
   const ZkSamples* set = nullptr;
-  std::int64_t pos = 0;
+  double pos = 0.0, rate = 1.0;
   bool fading = false;
   float gain = 1.f, step = 0.f;
 };
@@ -209,12 +211,18 @@ class ClipPool {
  public:
   static constexpr int kVoices = 32;
 
-  void prepare(double sampleRate) { fadeFrames_ = std::max(1, static_cast<int>(0.005 * sampleRate)); }
+  void prepare(double sampleRate) {
+    sampleRate_ = sampleRate;
+    fadeFrames_ = std::max(1, static_cast<int>(0.005 * sampleRate));
+  }
 
   void play(const ZkSamples* set, std::int64_t offset) {
-    if (!set || set->zones.empty() || set->zones[0].empty() || offset >= set->zones[0].frames()) return;
+    if (!set || set->zones.empty() || set->zones[0].empty()) return;
+    const double rate = set->zones[0].sampleRate / sampleRate_;
+    const double pos = static_cast<double>(std::max<std::int64_t>(0, offset)) * rate;
+    if (pos >= static_cast<double>(set->zones[0].frames())) return;
     for (ClipVoice& v : voices_)
-      if (!v.set) { v = ClipVoice{set, std::max<std::int64_t>(0, offset), false, 1.f, 0.f}; return; }
+      if (!v.set) { v = ClipVoice{set, pos, rate, false, 1.f, 0.f}; return; }
   }
 
   void kill() {
@@ -239,14 +247,16 @@ class ClipPool {
       if (!v.set) continue;
       const Zone& z = v.set->zones[0];
       stereo |= z.stereo();
-      const std::int64_t n = z.frames();
+      const auto n = static_cast<double>(z.frames());
       for (int i = 0; i < frames; ++i) {
-        if (v.pos >= n || v.gain <= 0.f) { v = ClipVoice{}; break; }
-        const float l = z.left[static_cast<std::size_t>(v.pos)];
-        const float r = z.stereo() ? z.right[static_cast<std::size_t>(v.pos)] : l;
+        if (v.pos >= n - 1 || v.gain <= 0.f) { v = ClipVoice{}; break; }
+        const auto k = static_cast<std::size_t>(v.pos);
+        const float f = static_cast<float>(v.pos - static_cast<double>(k));
+        const float l = z.left[k] + (z.left[k + 1] - z.left[k]) * f;
+        const float r = z.stereo() ? z.right[k] + (z.right[k + 1] - z.right[k]) * f : l;
         left[i] += l * v.gain;
         right[i] += r * v.gain;
-        ++v.pos;
+        v.pos += v.rate;
         if (v.fading) v.gain -= v.step;
       }
     }
@@ -255,6 +265,7 @@ class ClipPool {
 
  private:
   std::array<ClipVoice, kVoices> voices_{};
+  double sampleRate_ = 48000.0;
   int fadeFrames_ = 240;
 };
 

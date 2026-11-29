@@ -142,6 +142,26 @@ void zk_core_clock(const ZkCore* core, uint64_t* frame, double* host_seconds);
 /* Take the next event, if any. */
 bool zk_core_poll(ZkCore* core, ZkEvent* event);
 
+/* ---- audio input history --------------------------------------------------------------------
+ * An input's rolling history: the input's audio thread writes every frame it captures, stamped
+ * with the host time of each block; the app cuts takes out of it afterwards. One writer (the
+ * input's audio thread), readers on one other thread. Frames are counted from 0. */
+
+typedef struct ZkCapture ZkCapture;
+
+ZkCapture* zk_capture_create(double sample_rate, double seconds);
+void zk_capture_destroy(ZkCapture* c);
+double zk_capture_sample_rate(const ZkCapture* c);
+/* Audio thread: n frames (right = NULL for mono), the first captured at host_seconds. */
+void zk_capture_write(ZkCapture* c, const float* left, const float* right, int32_t n, double host_seconds);
+int64_t zk_capture_written(const ZkCapture* c);
+double zk_capture_time_of(const ZkCapture* c, int64_t frame);
+int64_t zk_capture_frame_at(const ZkCapture* c, double host_seconds);
+/* Frames [from, from + n) into left and right (either may be NULL): how many were there. */
+int64_t zk_capture_read(const ZkCapture* c, int64_t from, int64_t n, float* left, float* right);
+/* The first frame at or after `from` at or above `threshold` (either channel), or -1. */
+int64_t zk_capture_find(const ZkCapture* c, int64_t from, float threshold);
+
 #ifdef __cplusplus
 }
 #endif

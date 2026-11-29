@@ -62,6 +62,15 @@ final class Looper: ObservableObject {
     var midiSounding: [String: (dest: MIDIEndpointRef, ch: UInt8, note: Int)] = [:]
     /// Every MIDI message, for the Monitor page.
     var midiMonitor: (([UInt8], String) -> Void)?
+    // Audio tracks (Looper+AudioTracks.swift).
+    var inputs: [String: AudioInput] = [:]
+    var armedFrom: Int64 = -1
+    var armedTrack = -1
+    var pendingAudio: [() -> Bool] = []
+    // Pages (Cards.swift, Editors.swift).
+    var cardCache: [String: Cards] = [:]
+    @Published var editor: Editor?
+
     var midiIn: MidiInSettings {
         get { (UserDefaults.standard.data(forKey: "midiIn")).flatMap { try? JSONDecoder().decode(MidiInSettings.self, from: $0) } ?? MidiInSettings() }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "midiIn") }
@@ -106,12 +115,14 @@ final class Looper: ObservableObject {
         frameTimer = fr
         startMIDI()
         loadAudioInstruments()
+        setUpAudioTracks()
         let dirtyTimer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in self?.refreshProject() }
         RunLoop.main.add(dirtyTimer, forMode: .common)
     }
 
     private func tickEngine() {
         audio.setTempo(engine.bpm)
+        audioTick()
         engine.tick()
     }
 
@@ -220,7 +231,11 @@ final class Looper: ObservableObject {
 
     /// A track button: that track, back on the Looper from whatever page is open.
     func select(_ t: Int) {
-        if page == .settings { settingsPage = t; return }
+        if page == .settings {
+            if t < SettingsModel.pages.count { settingsPage = t; settingsModel.sel = 0; settingsModel.confirmDelete = nil }
+            return
+        }
+        editor = nil
         page = .looper
         jam = false
         engine.select(t)
@@ -262,7 +277,10 @@ final class Looper: ObservableObject {
     func nextMidi() { cycle(.midi, midiOn, empty: "No MIDI instruments: Shift + MIDI to make one") }
 
     /// Pages: Shift + a side button opens its page, and the same again goes back to the Looper.
-    func togglePage(_ p: Page) { page = page == p ? .looper : p }
+    func togglePage(_ p: Page) {
+        editor = nil
+        page = page == p ? .looper : p
+    }
 
     /// Plugins (the Synth button for now): make the selected track play the synth and show it; on a
     /// synth track, show or hide its page.
@@ -280,6 +298,7 @@ final class Looper: ObservableObject {
         for (src, p) in pressed where p.track == t { pressed[src] = nil; engine.noteOff(t, p.note) }
         audio.setInstrument(t, key)
         if let o = d.octave { octaves[t] = o }
+        if d.kind == .audio { connectAudioInput(t) }
         objectWillChange.send()
     }
 
@@ -312,13 +331,24 @@ final class Looper: ObservableObject {
     // ---- settings page (filled in later) ---------------------------------------------------------
 
     @Published var settingsPage = 0
-    var settingsPageCount: Int { 0 }
-    var settingsCanDelete: Bool { false }
-    func settingsMove(_ d: Int) {}
-    func settingsEnter() {}
-    func settingsDelete() {}
-    /// The open page's cards on the Circuit's pads (Instruments, Kits, ...).
-    var cardPage: PadPage? { nil }
+    var settingsModelStore: SettingsModel?
+    var settingsPageCount: Int { SettingsModel.pages.count }
+    var settingsCanDelete: Bool { settingsModel.canDelete }
+    func settingsMove(_ d: Int) { settingsModel.move(d) }
+    func settingsEnter() { settingsModel.enter() }
+    func settingsDelete() { settingsModel.del() }
+    /// The open page's cards on the Circuit's pads (Instruments, Kits, ...), unless an editor is open.
+    var cardPage: PadPage? {
+        if editor != nil { return nil }
+        switch page {
+        case .presets: return instrumentCards
+        case .kits: return shiftDown ? grooveCards : kitCards
+        case .audio: return audioCards
+        case .midi: return midiCards
+        case .settings: return settingsCards
+        default: return nil
+        }
+    }
 
     // ---- projects (Session.swift) -----------------------------------------------------------------
 

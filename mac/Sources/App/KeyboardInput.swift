@@ -61,6 +61,17 @@ final class KeyboardInput {
             if !e.isARepeat { l.press(src, s) }
             return nil
         }
+        // Settings: ▲ ▼ choose, Enter / Space pick, ⌫ deletes.
+        if l.page == .settings && l.editor == nil {
+            switch code {
+            case kVK_UpArrow: l.settingsMove(-1); return nil
+            case kVK_DownArrow: l.settingsMove(1); return nil
+            case kVK_Return, kVK_Space: l.settingsEnter(); return nil
+            case kVK_Delete, kVK_ForwardDelete: l.settingsDelete(); return nil
+            case kVK_Escape: l.togglePage(.settings); return nil
+            default: break
+            }
+        }
         let isArrow = code == kVK_UpArrow || code == kVK_DownArrow
         if e.isARepeat && !isArrow { return nil }
         let shift = e.modifierFlags.contains(.shift)

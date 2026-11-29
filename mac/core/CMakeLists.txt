@@ -27,6 +27,7 @@ add_library(zerkit_core STATIC
   src/capi.cpp
   src/synth.cpp
   src/fx.cpp
+  src/capture.cpp
 )
 target_include_directories(zerkit_core PUBLIC include PRIVATE src)
 target_link_libraries(zerkit_core PUBLIC Threads::Threads)

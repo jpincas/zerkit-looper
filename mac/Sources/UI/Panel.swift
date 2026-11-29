@@ -325,11 +325,18 @@ struct PageArea: View {
     var body: some View {
         let h = 4 * sq + 3 * PanelView.gap
         Group {
-            switch looper.page {
-            case .looper: LooperPage(sq: sq)
-            case .synth: SynthPage()
-            case .fx: FxPage()
-            default: OtherPage(page: looper.page)
+            if let e = looper.editor { EditorView(editor: e) }
+            else {
+                switch looper.page {
+                case .looper: LooperPage(sq: sq)
+                case .synth: SynthPage()
+                case .fx: FxPage()
+                case .presets: CardsView(cards: looper.instrumentCards)
+                case .kits: CardsView(cards: looper.shiftDown ? looper.grooveCards : looper.kitCards)
+                case .audio: CardsView(cards: looper.audioCards)
+                case .midi: CardsView(cards: looper.midiCards)
+                case .settings: SettingsPage(model: looper.settingsModel)
+                }
             }
         }
         .frame(height: h)
@@ -461,15 +468,6 @@ struct InstrumentMenu: View {
                 }
             }
         }
-    }
-}
-
-/// Pages still to come in the port: their name only, for now.
-struct OtherPage: View {
-    let page: Page
-    var body: some View {
-        RoundedRectangle(cornerRadius: 9).fill(Theme.c(Theme.bg))
-            .overlay(Text(page.rawValue.capitalized).font(.system(size: 13)).foregroundStyle(Theme.c(Theme.muted)))
     }
 }
 

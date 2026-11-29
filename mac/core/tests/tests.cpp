@@ -547,6 +547,28 @@ void manySendersWhileRendering() {
   zk_samples_destroy(s);
 }
 
+// The input history: frames come back where they were written, stamped with their host times,
+// and the first loud one is found.
+void captureHistory() {
+  ZkCapture* c = zk_capture_create(kRate, 1.0);   // a second's ring
+  std::vector<float> l(480), r(480);
+  for (int blk = 0; blk < 300; ++blk) {           // 3 seconds: wraps round three times
+    for (int i = 0; i < 480; ++i) l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] = static_cast<float>(blk * 480 + i) * 1e-6f;
+    if (blk == 250) l[100] = 0.9f;
+    zk_capture_write(c, l.data(), r.data(), 480, 10.0 + blk * 0.01);
+  }
+  CHECK(zk_capture_written(c) == 300 * 480);
+  CHECK(std::fabs(zk_capture_time_of(c, 250 * 480) - 12.5) < 1e-9);
+  CHECK(zk_capture_frame_at(c, 12.5) == 250 * 480);
+  std::vector<float> out(1000);
+  CHECK(zk_capture_read(c, 299 * 480, 1000, out.data(), nullptr) == 480);   // only 480 there yet
+  CHECK(std::fabs(out[10] - static_cast<float>(299 * 480 + 10) * 1e-6f) < 1e-9f);
+  CHECK(zk_capture_read(c, 0, 10, out.data(), nullptr) == 0);              // long gone
+  CHECK(zk_capture_find(c, 200 * 480, 0.5f) == 250 * 480 + 100);
+  CHECK(zk_capture_find(c, 251 * 480, 0.5f) == -1);
+  zk_capture_destroy(c);
+}
+
 }  // namespace
 
 int main() {
@@ -572,6 +594,7 @@ int main() {
       {"unpolled events are counted", unpolledEventsAreCounted},
       {"retire gives back", retireGivesBack},
       {"many senders while rendering", manySendersWhileRendering},
+      {"capture history", captureHistory},
   };
   for (const auto& [name, fn] : tests) {
     const int before = failures;

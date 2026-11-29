@@ -145,14 +145,25 @@ final class AudioOut: LooperOut {
         return lastNow
     }
 
-    /// The host time (mach ticks) when audio-clock time t is heard: for timing MIDI with the sound.
-    func hostTime(_ t: Double) -> UInt64 {
+    /// Host seconds when audio-clock time t is heard (the block's render time plus the output's
+    /// latency).
+    func hostTime(_ t: Double) -> Double {
         var frame: UInt64 = 0
         var host = 0.0
         zk_core_clock(core, &frame, &host)
         if host == 0 { host = HostClock.now; frame = 0 }
-        let seconds = host + (t - Double(frame) / sampleRate) + engine.outputNode.presentationLatency
-        return HostClock.ticks(max(seconds, HostClock.now))
+        return host + (t - Double(frame) / sampleRate) + engine.outputNode.presentationLatency
+    }
+    /// The same as a MIDI timestamp (mach ticks, never in the past).
+    func midiTime(_ t: Double) -> UInt64 { HostClock.ticks(max(hostTime(t), HostClock.now)) }
+
+    /// The audio-clock time that was being heard at a host time (what someone playing along heard).
+    func heardAt(host: Double) -> Double {
+        var frame: UInt64 = 0
+        var h = 0.0
+        zk_core_clock(core, &frame, &h)
+        if h == 0 { return now() }
+        return Double(frame) / sampleRate + (host - engine.outputNode.presentationLatency - h)
     }
 
     private func frame(_ seconds: Double) -> UInt64 { UInt64(max(0, (seconds * sampleRate).rounded())) }

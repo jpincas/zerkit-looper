@@ -279,8 +279,14 @@ final class Engine {
 
     /// A new audio layer (from an overdub) arrives after its pass ended: play it from now on.
     func addClip(_ i: Int, _ clip: Clip) {
+        tracks[i].clips.append(clip)
+        joinClip(i, clip)
+    }
+
+    /// A clip already on the track whose audio has just arrived: play it from now on (the rest of
+    /// this pass, and any pass start the scheduler has already gone past).
+    func joinClip(_ i: Int, _ clip: Clip) {
         let t = tracks[i]
-        t.clips.append(clip)
         guard playing, let loop = t.loop else { return }
         let L = loop.length, spb = 60 / bpm
         let b = beat() + 0.02

@@ -119,6 +119,15 @@ private struct ScrollWheel: ViewModifier {
     }
 }
 
+/// A vertical scroll view, drawn as a plain stack in snapshots (ImageRenderer can't draw scroll views).
+struct Scroll<Content: View>: View {
+    @Environment(\.snapshot) private var snapshot
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        if snapshot { VStack(spacing: 0) { content(); Spacer(minLength: 0) } } else { ScrollView { content() } }
+    }
+}
+
 /// Catches the scroll wheel over a view (SwiftUI has no modifier for it on the Mac).
 struct ScrollCatcher: NSViewRepresentable {
     let onScroll: (_ dy: CGFloat, _ shift: Bool) -> Void

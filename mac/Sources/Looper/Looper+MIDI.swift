@@ -137,7 +137,7 @@ extension Looper {
         let d = inst(t)
         guard let midi, let name = d.output, let dest = midi.destination(name) else { return }
         let ch = UInt8((d.channel - 1) & 15)
-        let when: MIDITimeStamp = at.map { audio.hostTime($0) } ?? 0
+        let when: MIDITimeStamp = at.map { audio.midiTime($0) } ?? 0
         let key = "\(name)|\(ch)|\(note)"
         if vel > 0 {
             if !audio.audible(t) { return }

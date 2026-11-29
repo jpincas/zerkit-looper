@@ -140,6 +140,11 @@ final class Circuit {
 
     private func buttonDown(_ id: Int) {
         let l = looper
+        // The instrument maker: Play starts or stops sampling, Record saves.
+        if let d = l.editorDraft, id == B.play || id == B.record {
+            if id == B.play { d.toggleRun() } else { d.save() }
+            return
+        }
         if id == B.shift { shift = true; l.circuitShift = true; l.objectWillChange.send(); return }
         if l.page == .settings && settingsButton(id) { return }
         if Self.trackButtons.contains(id) { return l.select(id) }
@@ -178,6 +183,7 @@ final class Circuit {
 
     private func knob(_ k: Int, _ delta: Int) {
         let l = looper
+        if let d = l.editorDraft { return d.nudge(k, Double(delta)) }   // the instrument maker's eight settings
         if let board = l.knobBoard { return l.nudgeBoard(board, k, Double(delta)) }
         if shift { return l.setPan(k, l.audio.pan[k] + Double(delta) * 0.03) }     // Shift: left-right position
         l.setVolume(k, l.audio.vol[k] + Double(delta) * 0.02)                       // the knob above each track
@@ -295,7 +301,7 @@ final class Circuit {
         f[led(B.shift)] = shift ? C.white : C.dim
 
         // Knobs: the track's colour (brightness = volume, sent separately); on a board, its columns.
-        let codes = l.knobBoard?.codes
+        let codes = l.editorDraft != nil ? Array(repeating: C.amber, count: 8) : l.knobBoard?.codes
         for t in 0..<8 { f[Self.knobLed + t] = codes?[t] ?? (l.audio.vol[t] > 0 ? instCode(t) : C.off) }
         f[Self.knobLed + 8] = tempoHeld ? (shift ? C.amber : C.white) : l.levels.filter != 0.5 ? C.white : C.off
 
@@ -376,7 +382,8 @@ final class Circuit {
         }
         // Knob brightness (LOOP05): each control's value on a board, else the track's gain.
         let b: [Int]
-        if let board = looper.knobBoard { b = board.values.map { Int(($0 * 126).rounded()) } + [127] }
+        if let d = looper.editorDraft { b = (0..<8).map { Int((d.fraction($0) * 126).rounded()) } + [127] }
+        else if let board = looper.knobBoard { b = board.values.map { Int(($0 * 126).rounded()) } + [127] }
         else { b = looper.audio.vol.map { Int((127 * $0 * $0).rounded()) } + [127] }
         if b != lastBright {
             lastBright = b
