@@ -11,3 +11,6 @@ __pycache__/
 .claude/worktrees/
 .kit-cache/
 .inst-cache/
+
+# Native Mac app
+mac/core/build*/
