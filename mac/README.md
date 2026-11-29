@@ -35,6 +35,18 @@ maps straight onto the Circuit. The synth is the first. A plugin is two halves:
 
 The FX pedalboard is a board too. A new plugin is a new `zk::Plugin` and a new `Board`.
 
+### Sounds
+
+The five sound buttons (Instrument, Kits, Plugins, Audio, MIDI) each step the selected track
+through the sounds of their kind (Shift: back one) and show that sound's own page: a sampled
+instrument's octave, release and samples; a kit's grooves (each groove is made for a kit, so each
+kit has its own); a plugin's board; an audio or MIDI instrument's input or output. Which sounds
+each button steps through, and making and editing them, is in Settings (Instruments, Kits, Audio,
+MIDI).
+
+A track's colour is one of the Circuit's own pad colours, softened for the screen
+(`Sources/Sounds/PadColor.swift`), so the pads and the screen agree.
+
 ### Decisions
 
 - The engine stays in Swift with the browser's 120 ms lookahead; notes reach the core stamped with

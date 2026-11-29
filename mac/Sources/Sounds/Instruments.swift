@@ -169,6 +169,7 @@ final class Instruments {
         let def = InstrumentDef(key: "smp:\(name)", name: name,
                                 kind: .sampled, octave: json["octave"] as? Int ?? 4)
         def.release = json["release"] as? Double ?? 0.5
+        if let r = UserDefaults.standard.object(forKey: "release.\(def.key)") as? Double { def.release = r }   // set on its page
         for z in json["zones"] as? [[String: Any]] ?? [] {
             guard let file = z["file"] as? String else { continue }
             def.zoneFiles.append(.init(url: dir.appendingPathComponent("samples").appendingPathComponent(file),

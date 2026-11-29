@@ -19,7 +19,7 @@ extension Looper {
     /// The board the Circuit's 8 knobs turn on the open page (FX, a plugin), if any.
     var knobBoard: Board? {
         if page == .fx { return fxBoard }
-        if page == .synth && isSynth(engine.selected) { return synthBoard }
+        if page == .sound && isSynth(engine.selected) { return synthBoard }
         return nil
     }
 
@@ -43,10 +43,11 @@ extension Looper {
     func applyLaunchOptions() {
         if LaunchOptions.flag("--demo") { loadDemo() }
         if let t = LaunchOptions.value("--track").flatMap(Int.init), t >= 1, t <= Self.trackCount { engine.select(t - 1) }
-        if let p = LaunchOptions.value("--page").flatMap(Page.init(rawValue:)) {
-            if p == .synth && !isSynth(engine.selected) { instrument(engine.selected, SYNTH_KEY) }
-            page = p
+        if let p = LaunchOptions.value("--page") {          // looper, sound, fx, settings, or synth
+            if p == "synth" && !isSynth(engine.selected) { instrument(engine.selected, SYNTH_KEY) }
+            page = Page(rawValue: p) ?? (p == "synth" ? .sound : page)
         }
+        if let n = LaunchOptions.value("--settings").flatMap(Int.init) { settingsPage = n }
         if LaunchOptions.flag("--keys") { notePanel = true }
         if LaunchOptions.flag("--shift") { shiftLatch = true }
         if let preset = LaunchOptions.value("--synth-preset").flatMap(Int.init) { synthBoard.preset(preset) }

@@ -172,6 +172,9 @@ void Core::apply(const ZkCommand& c) noexcept {
     case ZK_CMD_ALL_OFF:
       for (Track& t : tracks_) killLive(t);
       break;
+    case ZK_CMD_SAMPLER_RELEASE:
+      if (tr && std::isfinite(c.value) && c.value > 0) tr->release = c.value;
+      break;
     case ZK_CMD_SET_INSTRUMENT: {
       if (!tr) break;
       killLive(*tr);

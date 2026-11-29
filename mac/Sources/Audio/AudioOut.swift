@@ -221,6 +221,12 @@ final class AudioOut: LooperOut {
         sendInstrument(t)
     }
 
+    /// A sampled instrument's release changed: the tracks playing it take it for their next notes.
+    func sendRelease(_ key: String) {
+        guard let d = registry[key] else { return }
+        for t in instruments.indices where instruments[t] == key { send(ZK_CMD_SAMPLER_RELEASE, track: t, value: Float(d.release)) }
+    }
+
     /// Tell the core what track t plays (again, e.g. once its samples have loaded).
     func sendInstrument(_ t: Int) {
         guard let d = def(t) else { send(ZK_CMD_SET_INSTRUMENT, track: t, a: Int(ZK_INST_NONE.rawValue)); return }

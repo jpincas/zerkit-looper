@@ -5,7 +5,9 @@ import Foundation
 import SwiftUI
 
 /// The pages the pad area shows (the Looper, or a page opened from a side button).
-enum Page: String { case looper, presets, kits, audio, midi, fx, synth, settings }
+/// What the pad area shows: the looper, the selected track's sound (its own page: an instrument's
+/// settings, a kit's grooves, a plugin's board...), the track's FX, or Settings.
+enum Page: String { case looper, sound, fx, settings }
 
 /// The app: what main.js was. Owns the sound, the engine and the instruments, and does what every
 /// control (on screen, computer keyboard, MIDI keyboards, the Circuit) asks.
@@ -288,43 +290,42 @@ final class Looper: ObservableObject {
     func solo(_ t: Int) { audio.solo[t].toggle(); audio.mix(); objectWillChange.send() }
     func quant() { if !trackActionsBlocked { engine.cycleQuant(engine.selected) } }
 
-    /// Instrument: the selected track's next melodic instrument among those switched on.
-    func nextInstrument(_ dir: Int = 1) {
-        if trackActionsBlocked { return }
-        let keys = registry.order, t = engine.selected, n = keys.count
-        let i = keys.firstIndex(of: audio.instruments[t]) ?? 0
-        for k in 1..<max(n, 2) {
-            let key = keys[((i + dir * k) % n + n) % n]
-            if presetOn[key] == true { return instrument(t, key) }
+    /// The sounds a button steps through: those of its kind switched on in Settings (the built-in
+    /// order for instruments, by name for the rest).
+    func soundKeys(_ kind: InstrumentKind) -> [String] {
+        let defs = registry.all.filter { $0.kind == kind }
+        switch kind {
+        case .sampled: return defs.filter { presetOn[$0.key] == true }.map(\.key)
+        case .synth: return defs.map(\.key)
+        default:
+            let on = kind == .kit ? kitOn : kind == .audio ? audioOn : midiOn
+            return defs.filter { on[$0.key] != false }.map(\.key).sorted { $0.localizedCompare($1) == .orderedAscending }
         }
     }
 
-    private func cycle(_ kind: InstrumentKind, _ on: [String: Bool], empty: String) {
+    /// A sound button (Instrument, Kits, Plugins, Audio, MIDI): shows the selected track's sound
+    /// page, stepping to the next sound of that kind (Shift: the one before). The first press on
+    /// a track already playing that kind only shows it.
+    func soundButton(_ kind: InstrumentKind, back: Bool = false) {
         if trackActionsBlocked { return }
-        let keys = registry.all.filter { $0.kind == kind && on[$0.key] != false }.map(\.key).sorted { $0.localizedCompare($1) == .orderedAscending }
-        if keys.isEmpty { return showToast(empty, warn: true) }
-        let t = engine.selected
-        let i = keys.firstIndex(of: audio.instruments[t]) ?? -1
-        instrument(t, keys[(i + 1) % keys.count])
+        editor = nil
+        let t = engine.selected, showing = page == .sound
+        page = .sound
+        if inst(t).kind == kind && !showing { return }
+        let keys = soundKeys(kind)
+        if keys.isEmpty {
+            let what = ["sampled": "instruments", "kit": "kits", "audio": "audio instruments", "midi": "MIDI instruments"]["\(kind)"] ?? "sounds"
+            return showToast("No \(what) switched on: see Settings", warn: true)
+        }
+        let i = keys.firstIndex(of: audio.instruments[t]) ?? (back ? keys.count : -1)
+        let key = keys[((i + (back ? -1 : 1)) % keys.count + keys.count) % keys.count]
+        if key != audio.instruments[t] { instrument(t, key) }
     }
-    func nextKit() { cycle(.kit, kitOn, empty: "No kits switched on: Shift + Kits to choose some") }
-    func nextAudio() { cycle(.audio, audioOn, empty: "No audio instruments: Shift + Audio to make one") }
-    func nextMidi() { cycle(.midi, midiOn, empty: "No MIDI instruments: Shift + MIDI to make one") }
 
-    /// Pages: Shift + a side button opens its page, and the same again goes back to the Looper.
+    /// FX and Settings: a press opens the page, the same again goes back to the Looper.
     func togglePage(_ p: Page) {
         editor = nil
         page = page == p ? .looper : p
-    }
-
-    /// Plugins (the Synth button for now): make the selected track play the synth and show it; on a
-    /// synth track, show or hide its page.
-    func synth() {
-        if trackActionsBlocked { return }
-        let t = engine.selected
-        if isSynth(t) { return togglePage(.synth) }
-        instrument(t, SYNTH_KEY)
-        page = .synth
     }
 
     func instrument(_ t: Int, _ key: String) {
@@ -376,10 +377,7 @@ final class Looper: ObservableObject {
     var cardPage: PadPage? {
         if editor != nil { return nil }
         switch page {
-        case .presets: return instrumentCards
-        case .kits: return shiftDown ? grooveCards : kitCards
-        case .audio: return audioCards
-        case .midi: return midiCards
+        case .sound: return isDrums(engine.selected) ? grooveCards : nil
         case .settings: return settingsCards
         default: return nil
         }

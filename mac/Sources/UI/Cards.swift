@@ -103,7 +103,7 @@ extension Looper {
         return c
     }
 
-    /// The Instruments page: the melodic instruments (tap: in or out of Instrument's cycle).
+    /// Settings › Instruments: the sampled instruments (tap: in or out of Instrument's steps).
     var instrumentCards: Cards {
         cardsFor("presets") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .sampled }.map { .init(key: $0.key, name: $0.name, color: $0.color, code: $0.code) } }
@@ -119,7 +119,7 @@ extension Looper {
         }
     }
 
-    /// The Kits page: every kit (tap: in or out of Kits' cycle).
+    /// Settings › Kits: every kit (tap: in or out of Kits' steps).
     var kitCards: Cards {
         cardsFor("kits") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .kit }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
@@ -134,18 +134,23 @@ extension Looper {
         }
     }
 
-    /// Shift on the Kits page: the 32 grooves (tap: on the selected track).
+    /// A kit's page: its grooves (tap: on the selected track).
     var grooveCards: Cards {
         cardsFor("grooves") { c in
-            c.items = { Groove.all.enumerated().map { .init(key: String($0.offset), name: $0.element.name, color: Groove.kindColors[$0.element.row], code: Groove.kindCodes[$0.element.row]) } }
+            c.items = { [unowned self] in
+                Groove.forKit(inst(engine.selected).name).map { i in
+                    let g = Groove.all[i]
+                    return .init(key: String(i), name: g.name, color: Groove.kindColors[g.row], code: Groove.kindCodes[g.row])
+                }
+            }
             c.current = { [unowned self] in engine.tracks[engine.selected].groove == Groove.all[Int($0)!].name }
-            c.toggle = { [unowned self] in shiftLatch = false; groove(Groove.all[Int($0)!]) }
+            c.toggle = { [unowned self] in groove(Groove.all[Int($0)!]) }
             c.usedBy = { let g = Groove.all[Int($0)!]; return "\(Int(g.bpm))\(g.swing > 50 ? " · \(Int(g.swing))%" : "")" }
             c.max = 32
         }
     }
 
-    /// The Audio page: audio instruments (an audio input each).
+    /// Settings › Audio: audio instruments (an audio input each).
     var audioCards: Cards {
         cardsFor("audio") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .audio }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
@@ -164,7 +169,7 @@ extension Looper {
         }
     }
 
-    /// The MIDI page: MIDI instruments (an output and channel each).
+    /// Settings › MIDI: MIDI instruments (an output and channel each).
     var midiCards: Cards {
         cardsFor("midi") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .midi }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }

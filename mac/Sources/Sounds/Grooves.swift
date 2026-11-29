@@ -1,6 +1,6 @@
 import Foundation
 
-/// The 32 drum grooves (Shift on the Kits page), from the browser version's grooves-data.js
+/// The drum grooves (a kit's page), from the browser version's grooves-data.js
 /// (tools/build_grooves.py): a row of eight of each kind, each with its tempo, swing, kit and fill.
 struct Groove {
     let name: String
@@ -14,6 +14,12 @@ struct Groove {
 
     static let kindCodes = [PadColor.amber, PadColor.yellow, PadColor.purple, PadColor.blue]   // on the Circuit's pads
     static let kindColors = kindCodes.map(PadColor.screen)                                      // the same on screen
+
+    /// A kit's grooves (indexes into all): those made for it, or every groove for a kit with none.
+    static func forKit(_ kit: String) -> [Int] {
+        let mine = all.indices.filter { all[$0].kit == kit }
+        return mine.isEmpty ? Array(all.indices) : mine
+    }
 
     static let all: [Groove] = {
         guard let url = Bundle.main.url(forResource: "grooves-data", withExtension: "js"),

@@ -177,22 +177,19 @@ struct LeftColumn: View {
     var body: some View {
         let l = looper, sel = l.engine.selected
         VStack(spacing: PanelView.gap) {
-            PanelButton(tap: "Instrument", shift: "List", pageOn: l.page == .presets,
-                        action: { l.shifted() ? l.togglePage(.presets) : l.nextInstrument() }) { icon(.keys) }
-                .frame(height: sq)
-            PanelButton(tap: "Kits", shift: "List", pageOn: l.page == .kits,
-                        action: { l.shifted() ? l.togglePage(.kits) : l.nextKit() }) { icon(.pads) }
-                .frame(height: sq)
-            PanelButton(tap: "Plugins", pageOn: l.page == .synth, tint: l.isSynth(sel) && l.page != .synth ? SYNTH_COLOR : nil,
-                        action: { l.synth() }) { icon(.synth) }
-                .frame(height: sq)
-            PanelButton(tap: "Audio", shift: "List", pageOn: l.page == .audio,
-                        action: { l.shifted() ? l.togglePage(.audio) : l.nextAudio() }) { icon(.wave) }
-                .frame(height: sq)
-            PanelButton(tap: "MIDI", shift: "List", pageOn: l.page == .midi,
-                        action: { l.shifted() ? l.togglePage(.midi) : l.nextMidi() }) { icon(.midi) }
-                .frame(height: sq)
+            sound("Instrument", .sampled, .keys)
+            sound("Kits", .kit, .pads)
+            sound("Plugins", .synth, .synth)
+            sound("Audio", .audio, .wave)
+            sound("MIDI", .midi, .midi)
         }
+    }
+    /// A sound button: lit in the track's colour on a track of its kind, as a page while it's shown.
+    private func sound(_ name: String, _ kind: InstrumentKind, _ i: IconKind) -> some View {
+        let l = looper, d = l.inst(l.engine.selected), mine = d.kind == kind && !l.jam
+        return PanelButton(tap: name, shift: "Previous", pageOn: mine && l.page == .sound, tint: mine && l.page != .sound ? d.color : nil,
+                           action: { l.soundButton(kind, back: l.shifted()) }) { icon(i) }
+            .frame(height: sq)
     }
     private func icon(_ k: IconKind) -> some View { TypeIcon(kind: k, color: Theme.c(Theme.text)).equatable().frame(width: 28, height: 14).padding(.top, 4) }
 }
@@ -357,12 +354,8 @@ struct PageArea: View {
             else {
                 switch looper.page {
                 case .looper: LooperPage(sq: sq)
-                case .synth: SynthPage()
+                case .sound: SoundPage()
                 case .fx: FxPage()
-                case .presets: CardsView(cards: looper.instrumentCards)
-                case .kits: CardsView(cards: looper.shiftDown ? looper.grooveCards : looper.kitCards)
-                case .audio: CardsView(cards: looper.audioCards)
-                case .midi: CardsView(cards: looper.midiCards)
                 case .settings: SettingsPage(model: looper.settingsModel)
                 }
             }

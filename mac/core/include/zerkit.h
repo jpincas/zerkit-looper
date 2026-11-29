@@ -90,6 +90,7 @@ typedef enum {
   ZK_CMD_MASTER_FILTER,     /* value = 0-1, 0.5 open */
   ZK_CMD_MASTER_GAIN,       /* value = linear gain */
   ZK_CMD_RETIRE_SAMPLES,    /* ptr = ZkSamples: stop using it, then ZK_EVT_RETIRED gives it back */
+  ZK_CMD_SAMPLER_RELEASE,   /* track, value = a sampled instrument's release in seconds (new notes) */
 } ZkCommandType;
 
 typedef struct {

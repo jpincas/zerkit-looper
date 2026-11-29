@@ -4,12 +4,15 @@ import SwiftUI
 /// Settings (the cog): pages of settings in the pad area (settings.js). While it's open the track
 /// buttons pick the page; ▲ ▼ (Octave, the arrow keys or the master filter knob) choose a row, Play
 /// (Enter) does the row's thing and Clear track (⌫) deletes it, pressed twice.
-///   Templates: the stock setup and yours; Play makes the chosen one the default.
-///   MIDI:      which MIDI input plays the selected track (all, or one) and on which channel.
+///   Templates:   the stock setup and yours; Play makes the chosen one the default.
+///   Instruments, Kits, Audio, MIDI: every sound of that kind, as cards (and pads): a tap puts it
+///                in or out of its sound button's steps; ✎ edits it; ＋ makes a new one.
+///   MIDI in:     which MIDI input plays the selected track (all, or one) and on which channel.
 ///   Monitor:   every MIDI message coming in, newest first; Clear track empties it.
 ///   Folder:    where projects, kits and instruments are kept.
 final class SettingsModel: ObservableObject {
-    static let pages = ["Templates", "MIDI", "Monitor", "Folder"]
+    static let pages = ["Templates", "Instruments", "Kits", "Audio", "MIDI", "MIDI in", "Monitor", "Folder"]
+    static let templates = 0, midiIn = 5, monitorPage = 6, folder = 7
     unowned let looper: Looper
     @Published var sel = 0
     @Published var confirmDelete: String?
@@ -124,35 +127,47 @@ final class SettingsModel: ObservableObject {
     }
 
     // ---- the controls, for every page ----
+    /// The sound lists' cards (pages 1-4), nil on the other pages.
+    var cards: Cards? {
+        switch page {
+        case 1: looper.instrumentCards
+        case 2: looper.kitCards
+        case 3: looper.audioCards
+        case 4: looper.midiCards
+        default: nil
+        }
+    }
+
     var count: Int {
         switch page {
-        case 0: templateRows.count
-        case 1: midiItems.count
+        case Self.templates: templateRows.count
+        case Self.midiIn: midiItems.count
         default: 1
         }
     }
     func move(_ d: Int) { sel = max(0, min(count - 1, sel + d)); confirmDelete = nil }
     func enter() {
         switch page {
-        case 0: makeDefault(sel)
-        case 1: if sel < midiItems.count { pick(midiItems[sel]) }
-        case 3: chooseFolder()
+        case Self.templates: makeDefault(sel)
+        case Self.midiIn: if sel < midiItems.count { pick(midiItems[sel]) }
+        case Self.folder: chooseFolder()
         default: break
         }
     }
     func del() {
         switch page {
-        case 0: removeTemplate(sel)
-        case 2: monitor.removeAll()
+        case Self.templates: removeTemplate(sel)
+        case Self.monitorPage: monitor.removeAll()
         default: break
         }
     }
-    var canDelete: Bool { page == 0 ? templateRows[safe: sel]?.name != nil : page == 2 && !monitor.isEmpty }
+    var canDelete: Bool { page == Self.templates ? templateRows[safe: sel]?.name != nil : page == Self.monitorPage && !monitor.isEmpty }
 
     func padLights() -> [(on: Bool, current: Bool, code: Int)?] {
+        if let cards { return cards.padLights() }
         switch page {
-        case 0: return templateRows.prefix(32).enumerated().map { (true, $0.offset == sel, isDefault($0.element) ? 0x2B : 0x02) }
-        case 1:
+        case Self.templates: return templateRows.prefix(32).enumerated().map { (true, $0.offset == sel, isDefault($0.element) ? 0x2B : 0x02) }
+        case Self.midiIn:
             var out = [(on: Bool, current: Bool, code: Int)?](repeating: nil, count: 32)
             for (i, it) in midiItems.enumerated() { out[it.pad] = (true, i == sel, picked(it) ? 0x2B : 0x02) }
             return out
@@ -160,9 +175,10 @@ final class SettingsModel: ObservableObject {
         }
     }
     func padDown(_ p: Int) {
+        if let cards { cards.padDown(p); looper.objectWillChange.send(); return }
         switch page {
-        case 0: if p < templateRows.count { if sel != p { confirmDelete = nil }; sel = p }
-        case 1: if let i = midiItems.firstIndex(where: { $0.pad == p }) { sel = i; pick(midiItems[i]) }
+        case Self.templates: if p < templateRows.count { if sel != p { confirmDelete = nil }; sel = p }
+        case Self.midiIn: if let i = midiItems.firstIndex(where: { $0.pad == p }) { sel = i; pick(midiItems[i]) }
         default: break
         }
     }
@@ -196,11 +212,14 @@ struct SettingsPage: View {
                     }.buttonStyle(.plain)
                 }
             }
-            switch model.page {
-            case 0: templates
-            case 1: midi
-            case 2: monitor
-            default: folder
+            if let cards = model.cards { CardsView(cards: cards) }
+            else {
+                switch model.page {
+                case SettingsModel.templates: templates
+                case SettingsModel.midiIn: midi
+                case SettingsModel.monitorPage: monitor
+                default: folder
+                }
             }
         }
     }

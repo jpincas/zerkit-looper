@@ -155,11 +155,11 @@ final class Circuit {
         case B.octDown: shift ? l.transpose(-1) : l.octave(-1)             // Shift: move the track's notes
         case B.octUp: shift ? l.transpose(1) : l.octave(1)
         case B.tempo: tempoHeld = true; tempoTurned = false; l.holding = "tempo"
-        case B.preset: shift ? l.togglePage(.presets) : l.nextInstrument()
-        case B.kits: shift ? l.togglePage(.kits) : l.nextKit()
-        case B.synth: l.synth()                                            // Plugins
-        case B.audio: shift ? l.togglePage(.audio) : l.nextAudio()
-        case B.midi: shift ? l.togglePage(.midi) : l.nextMidi()
+        case B.preset: l.soundButton(.sampled, back: shift)               // the sound buttons
+        case B.kits: l.soundButton(.kit, back: shift)
+        case B.synth: l.soundButton(.synth, back: shift)                   // Plugins
+        case B.audio: l.soundButton(.audio, back: shift)
+        case B.midi: l.soundButton(.midi, back: shift)
         case B.fx: shift ? l.fxBypass() : l.togglePage(.fx)
         case B.save: shift ? l.saveTemplate() : l.save()
         case B.open: shift ? l.newProject() : l.openProject()
@@ -270,15 +270,15 @@ final class Circuit {
         let fill = e.fillState()
         f[led(B.jam)] = fill == "armed" || (fill == "playing" && e.fillHit()) ? C.green : l.jam ? C.amber : C.dim
         f[led(B.quant)] = Self.quantCode[e.tracks[sel].quant]!
-        f[led(B.preset)] = l.page == .presets ? C.white : instCode(sel)
-        f[led(B.kits)] = l.page == .kits ? C.white : C.dim
-        f[led(B.audio)] = l.page == .audio ? C.white : C.dim
+        // The sound buttons: white while showing its page, the track's colour on a track of its kind.
+        let kind = l.inst(sel).kind
+        for (b, k) in [(B.preset, InstrumentKind.sampled), (B.kits, .kit), (B.synth, .synth), (B.audio, .audio), (B.midi, .midi)] {
+            f[led(b)] = kind != k ? C.dim : l.page == .sound ? C.white : instCode(sel)
+        }
         f[led(B.fx)] = l.page == .fx ? C.white : C.dim
-        f[led(B.synth)] = l.page == .synth ? C.white : l.isSynth(sel) ? PadColor.magenta : C.dim
         f[led(B.save)] = l.dirty ? C.white : C.dim
         f[led(B.open)] = C.dim
         f[led(B.scales)] = l.notePanel ? C.white : C.dim
-        f[led(B.midi)] = l.page == .midi ? C.white : C.dim
         f[led(B.play)] = e.playing ? C.green : C.dim
         switch e.rec {
         case .idle: f[led(B.record)] = e.tracks[sel].loop != nil ? C.dim : C.off   // dim: Record would overdub

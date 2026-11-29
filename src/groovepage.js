@@ -9,7 +9,8 @@ const KIND_CODES = [0x2B, 0x2D, 0x49, 0x09];            // the same on the Circu
 
 export function setupGroovePage({ root, current, onPick }) {
   const cards = cardPage(root, {
-    items: () => GROOVES.map((g, i) => ({ key: String(i), name: g.name, color: KIND_COLORS[g.row], code: KIND_CODES[g.row] })),
+    items: () => GROOVES.slice(0, 32).map((g, i) =>   // the rest are for the Mac app's kit pages
+       ({ key: String(i), name: g.name, color: KIND_COLORS[g.row], code: KIND_CODES[g.row] })),
     isOn: () => true,
     current: key => current() === GROOVES[Number(key)].name,
     toggle: key => onPick(GROOVES[Number(key)]),
