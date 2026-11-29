@@ -41,6 +41,18 @@ final class KeyboardInput {
         if !flags.isEmpty { return e }                         // ⌘ shortcuts go to the menus
         let code = Int(e.keyCode)
         let src = "key:\(code)"
+        // A screen is up: keys are for it.
+        if l.dialog != nil {
+            guard e.type == .keyDown else { return nil }
+            switch code {
+            case kVK_UpArrow: l.dialogMove(-1)
+            case kVK_DownArrow: l.dialogMove(1)
+            case kVK_Return, kVK_Space: l.dialogChoose()
+            case kVK_Escape: l.dialog = nil
+            default: break
+            }
+            return nil
+        }
         if e.type == .keyUp {
             if Self.piano[code] != nil { l.release(src); return nil }
             return e

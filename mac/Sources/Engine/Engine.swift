@@ -27,7 +27,7 @@ enum Quant: String, CaseIterable {
 @inline(__always) func mod(_ a: Double, _ n: Double) -> Double { ((a.truncatingRemainder(dividingBy: n)) + n).truncatingRemainder(dividingBy: n) }
 
 final class Note {
-    enum Kind { case take, dub, groove }
+    enum Kind: String { case take, dub, groove }
     let track: Int
     var note: Int
     let vel: Int
@@ -56,6 +56,10 @@ final class Clip {
     let seconds: Double
     let id: String
     var samples: OpaquePointer?
+    /// Its audio, kept for saving (nil until the take has been cut from the input).
+    var left: [Float]?
+    var right: [Float]?
+    var sampleRate = 48000.0
     /// max(|left|, |right|) per frame, for drawing; nil while there's no audio yet.
     var audioForPeaks: [Float]?
     var peakCache: [Float] = []
@@ -634,6 +638,8 @@ final class Engine {
         for n in t.notes { if let d = n.dur, mod(pos - n.start, loop.length) < d { s.insert(n.note) } }
         return s
     }
+
+    func setPass(_ p: Int) { pass = p }
 
     /// Restore a saved recording (projects).
     func restore(pass: Int, bpm: Double, swing: Double, click: Bool) {

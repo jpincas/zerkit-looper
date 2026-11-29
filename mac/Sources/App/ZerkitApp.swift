@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         keyboard = KeyboardInput(looper: looper)
+        looper.loadUserSounds()
+        if !LaunchOptions.flag("--demo") { looper.session.startup() }
         looper.applyLaunchOptions()
     }
 
@@ -56,6 +58,7 @@ struct RootView: View {
         }
         .frame(minWidth: 1012, minHeight: 700)
         .background(Theme.c(Theme.page))
+        .overlay { if let d = looper.dialog { DialogView(dialog: d) } }
         .overlay(alignment: .bottom) { ToastView() }
         .background(WindowAccessor { window in
             window.backgroundColor = NSColor(Theme.c(Theme.page))
@@ -66,8 +69,10 @@ struct RootView: View {
                 Snapshotter.run(render: {
                     let size = window.contentView?.bounds.size ?? CGSize(width: 1180, height: 860)
                     let w = min(1180, max(980, size.width - 32))
-                    let view = PanelStack(width: w).environmentObject(looper)
+                    let view = PanelStack(width: w)
                         .frame(width: size.width, height: size.height, alignment: .top)
+                        .overlay { if let d = looper.dialog { DialogView(dialog: d) } }
+                        .environmentObject(looper)
                         .background(Theme.c(Theme.page))
                         .environment(\.colorScheme, .dark)
                         .environment(\.snapshot, true)

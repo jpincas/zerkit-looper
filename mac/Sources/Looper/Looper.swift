@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreMIDI
 import Foundation
 import SwiftUI
 
@@ -50,6 +51,22 @@ final class Looper: ObservableObject {
     private(set) var trackPeaks = [Float](repeating: 0, count: trackCount)
 
     let defaults: [String]
+
+    // MIDI: the Circuit, keyboards, MIDI instruments (Looper+MIDI.swift).
+    var midi: MIDI?
+    var circuit: Circuit?
+    var boardPadCache: BoardPads?
+    var boardAcc: [String: Double] = [:]
+    var sustain = false
+    var sustained = Set<String>()
+    var midiSounding: [String: (dest: MIDIEndpointRef, ch: UInt8, note: Int)] = [:]
+    /// Every MIDI message, for the Monitor page.
+    var midiMonitor: (([UInt8], String) -> Void)?
+    var midiIn: MidiInSettings {
+        get { (UserDefaults.standard.data(forKey: "midiIn")).flatMap { try? JSONDecoder().decode(MidiInSettings.self, from: $0) } ?? MidiInSettings() }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "midiIn") }
+    }
+
     private var tickTimer: Timer?
     private var frameTimer: Timer?
 
@@ -87,6 +104,10 @@ final class Looper: ObservableObject {
         let fr = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.displayFrame() }
         RunLoop.main.add(fr, forMode: .common)
         frameTimer = fr
+        startMIDI()
+        loadAudioInstruments()
+        let dirtyTimer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in self?.refreshProject() }
+        RunLoop.main.add(dirtyTimer, forMode: .common)
     }
 
     private func tickEngine() {
@@ -291,17 +312,31 @@ final class Looper: ObservableObject {
     // ---- settings page (filled in later) ---------------------------------------------------------
 
     @Published var settingsPage = 0
+    var settingsPageCount: Int { 0 }
+    var settingsCanDelete: Bool { false }
+    func settingsMove(_ d: Int) {}
+    func settingsEnter() {}
+    func settingsDelete() {}
+    /// The open page's cards on the Circuit's pads (Instruments, Kits, ...).
+    var cardPage: PadPage? { nil }
 
-    // ---- projects (filled in later) --------------------------------------------------------------
+    // ---- projects (Session.swift) -----------------------------------------------------------------
 
     @Published var projectName: String?
     @Published var dirty = false
     @Published var circuitConnected = false
-    func save() { showToast("Saving comes next in the port", warn: true) }
-    func saveAs() { save() }
-    func saveTemplate() { save() }
-    func newProject() { save() }
-    func openProject() { save() }
+    @Published var dialog: Dialog?
+    lazy var session = Session(looper: self)
+    func save() { session.save() }
+    func saveAs() { session.saveAs() }
+    func saveTemplate() { session.saveTemplate() }
+    func newProject() { session.newProject() }
+    func openProject() { session.openList() }
+    func refreshProject() {
+        if projectName != session.name { projectName = session.name }
+        let d = session.isDirty
+        if dirty != d { dirty = d }
+    }
 
     // ---- toasts ---------------------------------------------------------------------------------
 

@@ -97,6 +97,32 @@ final class AudioOut: LooperOut {
         }
     }
 
+    /// Record what the app plays to a WAV for `seconds` (--capture, for checking the sound remotely).
+    func capture(to path: String, seconds: Double, done: @escaping () -> Void) {
+        let mixer = engine.mainMixerNode
+        let format = mixer.outputFormat(forBus: 0)
+        guard let file = try? AVAudioFile(forWriting: URL(fileURLWithPath: path), settings: format.settings) else {
+            Log.error("capture: can't write \(path)")
+            return done()
+        }
+        var frames: AVAudioFramePosition = 0
+        let want = AVAudioFramePosition(seconds * format.sampleRate)
+        var finished = false
+        mixer.installTap(onBus: 0, bufferSize: 4096, format: format) { buf, _ in
+            if finished { return }
+            try? file.write(from: buf)
+            frames += AVAudioFramePosition(buf.frameLength)
+            if frames >= want {
+                finished = true
+                DispatchQueue.main.async {
+                    mixer.removeTap(onBus: 0)
+                    Log.info("captured \(frames) frames to \(path)")
+                    done()
+                }
+            }
+        }
+    }
+
     private func restart() {
         engine.stop()
         if let source { engine.detach(source) }
@@ -117,6 +143,16 @@ final class AudioOut: LooperOut {
         if host > 0 { t += min(0.1, max(-0.1, HostClock.now - host)) }
         lastNow = max(lastNow, t)
         return lastNow
+    }
+
+    /// The host time (mach ticks) when audio-clock time t is heard: for timing MIDI with the sound.
+    func hostTime(_ t: Double) -> UInt64 {
+        var frame: UInt64 = 0
+        var host = 0.0
+        zk_core_clock(core, &frame, &host)
+        if host == 0 { host = HostClock.now; frame = 0 }
+        let seconds = host + (t - Double(frame) / sampleRate) + engine.outputNode.presentationLatency
+        return HostClock.ticks(max(seconds, HostClock.now))
     }
 
     private func frame(_ seconds: Double) -> UInt64 { UInt64(max(0, (seconds * sampleRate).rounded())) }

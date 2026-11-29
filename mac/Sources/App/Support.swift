@@ -85,4 +85,5 @@ enum HostClock {
         Double(machTime) * Double(timebase.numer) / Double(timebase.denom) / 1e9
     }
     static var now: Double { seconds(mach_absolute_time()) }
+    static func ticks(_ seconds: Double) -> UInt64 { UInt64(seconds * 1e9 * Double(timebase.denom) / Double(timebase.numer)) }
 }

@@ -49,7 +49,14 @@ extension Looper {
         if LaunchOptions.flag("--keys") { notePanel = true }
         if LaunchOptions.flag("--shift") { shiftLatch = true }
         if let preset = LaunchOptions.value("--synth-preset").flatMap(Int.init) { synthBoard.preset(preset) }
+        if let n = LaunchOptions.value("--open") { session.open(n) }
+        if let n = LaunchOptions.value("--save-as") { session.write(n) }
+        if LaunchOptions.flag("--open-list") { session.openList() }
         if LaunchOptions.flag("--play") { play() }
+        if let path = LaunchOptions.value("--capture") {
+            let secs = Double(LaunchOptions.value("--capture-seconds") ?? "") ?? 4
+            audio.capture(to: path, seconds: secs) { if LaunchOptions.flag("--quit") { exit(0) } }
+        }
     }
 
     /// A few loops, as if played in: a piano part, a bass line, a synth arpeggio and a groove.
