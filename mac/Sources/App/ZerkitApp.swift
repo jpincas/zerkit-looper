@@ -12,7 +12,7 @@ struct ZerkitApp: App {
 
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 1180, height: 860)
+        .defaultSize(width: 1180, height: 830)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Project") { delegate.looper.newProject() }.keyboardShortcut("n")
@@ -43,37 +43,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-/// The window: the panel, and under it the playing panel when it's open, on the page grey.
+/// The window: the panel, filling it, and under it the playing panel when it's open.
 struct RootView: View {
     @EnvironmentObject var looper: Looper
 
     var body: some View {
-        GeometryReader { geo in
-            let w = min(1180, max(980, geo.size.width - 32))
-            ScrollView(.vertical) {
-                PanelStack(width: w).frame(maxWidth: .infinity)
-            }
-            .scrollIndicators(.never)
-        }
-        .frame(minWidth: 1012, minHeight: 700)
-        .background(Theme.c(Theme.page))
+        GeometryReader { geo in PanelStack(size: geo.size) }
+        .frame(minWidth: 900, minHeight: 640)
+        .background(Theme.c(Theme.body))
+        .ignoresSafeArea()
         .overlay { if let d = looper.dialog { DialogView(dialog: d) } }
         .overlay(alignment: .bottom) { ToastView() }
         .background(WindowAccessor { window in
-            window.backgroundColor = NSColor(Theme.c(Theme.page))
+            window.backgroundColor = NSColor(Theme.c(Theme.body))
+            window.styleMask.insert(.fullSizeContentView)      // the panel runs under the title bar
             window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
             window.title = ""
             if let path = LaunchOptions.value("--snapshot") {
                 let looper = self.looper
                 Snapshotter.run(render: {
                     let size = window.contentView?.bounds.size ?? CGSize(width: 1180, height: 860)
-                    let w = min(1180, max(980, size.width - 32))
-                    let view = PanelStack(width: w)
+                    let view = PanelStack(size: size)
                         .frame(width: size.width, height: size.height, alignment: .top)
                         .overlay { if let d = looper.dialog { DialogView(dialog: d) } }
                         .environmentObject(looper)
 
-                        .background(Theme.c(Theme.page))
+                        .background(Theme.c(Theme.body))
                         .environment(\.colorScheme, .dark)
                         .environment(\.snapshot, true)
                     let r = ImageRenderer(content: view)
@@ -89,13 +85,16 @@ struct RootView: View {
 /// The panel and, when it's open, the playing panel under it.
 struct PanelStack: View {
     @EnvironmentObject var looper: Looper
-    let width: CGFloat
+    let size: CGSize
     var body: some View {
-        VStack(spacing: 12) {
-            PanelView().frame(width: width, height: PanelView.height(width: width))
-            if looper.notePanel { KeysArea().frame(width: width) }
+        let keys = looper.notePanel ? KeysArea.height : 0
+        let col = PanelView.col(fitting: CGSize(width: size.width, height: size.height - keys))
+        let w = PanelView.width(col: col)
+        VStack(spacing: 0) {
+            PanelView(col: col).frame(width: w, height: PanelView.height(col: col))
+            if looper.notePanel { KeysArea().frame(width: w) }
         }
-        .padding(16)
+        .frame(width: size.width, height: size.height)       // centred, the panel's colour all round
     }
 }
 

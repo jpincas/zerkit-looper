@@ -3,6 +3,7 @@ import SwiftUI
 /// The playing panel under the looper (Play / Note): a two-octave keyboard on instrument and MIDI
 /// tracks, the 16-pad kit on drum tracks. The computer keyboard plays its first octave.
 struct KeysArea: View {
+    static let height: CGFloat = 150
     @EnvironmentObject var looper: Looper
     var body: some View {
         let l = looper, sel = l.engine.selected, d = l.inst(sel)
@@ -23,10 +24,9 @@ struct KeysArea: View {
             .frame(maxWidth: .infinity)
             Color.clear.frame(width: PanelView.side)
         }
-        .padding(16)
-        .frame(height: 150)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.c(Theme.body)))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.c(Theme.line)))
+        .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 14)
+        .frame(height: KeysArea.height)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.c(Theme.line)).frame(height: 1) }
     }
 }
 

@@ -4,14 +4,16 @@ import SwiftUI
 /// columns between, square rows for the track buttons and the four pad rows (index.html).
 struct PanelView: View {
     @EnvironmentObject var looper: Looper
+    /// A track column's width: the pads are this square.
+    let col: CGFloat
 
     static let side: CGFloat = 104, gap: CGFloat = 10, pad: CGFloat = 16
+    /// Room at the top for the window's buttons (the panel runs under the title bar).
+    static let top: CGFloat = 26
+    static let rows: CGFloat = 46 + 86 + 48            // the logo row, the knobs, the row of buttons
 
     var body: some View {
-        GeometryReader { geo in
-            let inner = geo.size.width - 2 * Self.pad
-            let col = (inner - 2 * Self.side - 9 * Self.gap) / 8
-            VStack(spacing: Self.gap) {
+        VStack(spacing: Self.gap) {
                 BrandRow()
                 KnobRow(col: col)
                 HStack(spacing: Self.gap) {
@@ -28,17 +30,16 @@ struct PanelView: View {
                     RightColumn(sq: col).frame(width: Self.side)
                 }
             }
-            .padding(Self.pad)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.c(Theme.body)))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.c(Theme.line)))
-        }
+            .padding(.horizontal, Self.pad).padding(.bottom, Self.pad).padding(.top, Self.top)
     }
 
-    /// The panel's height for a width (the pads are square).
-    static func height(width: CGFloat) -> CGFloat {
-        let inner = width - 2 * pad
-        let col = (inner - 2 * side - 9 * gap) / 8
-        return 2 * pad + 46 + 86 + 48 + 5 * col + 7 * gap
+    static func width(col: CGFloat) -> CGFloat { 2 * pad + 2 * side + 9 * gap + 8 * col }
+    static func height(col: CGFloat) -> CGFloat { top + pad + rows + 5 * col + 7 * gap }
+    /// The biggest column that fits a size (the pads are square, so it's whichever runs out first).
+    static func col(fitting size: CGSize) -> CGFloat {
+        let byWidth = (size.width - 2 * pad - 2 * side - 9 * gap) / 8
+        let byHeight = (size.height - top - pad - rows - 7 * gap) / 5
+        return max(60, min(byWidth, byHeight))
     }
 }
 
