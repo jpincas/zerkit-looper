@@ -583,8 +583,13 @@ final class Engine {
         return Display(anchor: 0, span: 4 * bpb, head: playing ? mod(max(b, 0), bpb) : 0, recording: rec == .armed)
     }
 
-    struct ViewNote { let note: Int; let start: Double; let dur: Double; var ghost = false; var held = false }
-    struct ViewClip { let clip: Clip; let start: Double; let len: Double; let ghost: Bool }
+    struct ViewNote: Equatable { let note: Int; let start: Double; let dur: Double; var ghost = false; var held = false }
+    struct ViewClip: Equatable {
+        let clip: Clip; let start: Double; let len: Double; let ghost: Bool
+        static func == (a: ViewClip, b: ViewClip) -> Bool {
+            a.clip === b.clip && a.start == b.start && a.len == b.len && a.ghost == b.ghost && (a.clip.audioForPeaks == nil) == (b.clip.audioForPeaks == nil)
+        }
+    }
     struct View { let span: Double; let head: Double; let notes: [ViewNote]; let clips: [ViewClip]; let recording: Bool; let length: Double }
 
     /// A track's notes projected onto the shared timeline. Shorter loops repeat; repeats after the

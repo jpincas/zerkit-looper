@@ -9,6 +9,7 @@ struct ZerkitApp: App {
         Window("Zerkit", id: "main") {
             RootView()
                 .environmentObject(delegate.looper)
+
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1180, height: 860)
@@ -47,8 +48,6 @@ struct RootView: View {
     @EnvironmentObject var looper: Looper
 
     var body: some View {
-        // Redraws with the display tick, so time-based things (playhead, lights) move.
-        let _ = looper.frame
         GeometryReader { geo in
             let w = min(1180, max(980, geo.size.width - 32))
             ScrollView(.vertical) {
@@ -73,6 +72,7 @@ struct RootView: View {
                         .frame(width: size.width, height: size.height, alignment: .top)
                         .overlay { if let d = looper.dialog { DialogView(dialog: d) } }
                         .environmentObject(looper)
+
                         .background(Theme.c(Theme.page))
                         .environment(\.colorScheme, .dark)
                         .environment(\.snapshot, true)

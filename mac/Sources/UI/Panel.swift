@@ -55,11 +55,11 @@ struct BrandRow: View {
             .foregroundStyle(Theme.c("#eef0f3"))
             .frame(maxWidth: .infinity, alignment: .leading)
             let swing = looper.shiftDown
-            LCD(value: Int(swing ? looper.engine.swing : looper.engine.bpm), unit: swing ? "SWING" : "BPM")
+            LCD(value: Int(swing ? looper.engine.swing : looper.engine.bpm), unit: swing ? "SWING" : "BPM").equatable()
             HStack(spacing: 12) {
                 Text(looper.projectName ?? "Untitled").font(.system(size: 13)).foregroundStyle(Theme.c(Theme.muted))
                     + Text(looper.dirty ? " •" : "").font(.system(size: 13)).foregroundStyle(Theme.c(Theme.accent))
-                CircuitBadge(on: looper.circuitConnected)
+                CircuitBadge(on: looper.circuitConnected).equatable()
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -68,7 +68,7 @@ struct BrandRow: View {
     }
 }
 
-struct CircuitBadge: View {
+struct CircuitBadge: View, Equatable {
     let on: Bool
     var body: some View {
         RoundedRectangle(cornerRadius: 6).fill(Theme.c("#e8eaee"))
@@ -140,10 +140,12 @@ struct TempoButton: View {
     @EnvironmentObject var looper: Looper
     var body: some View {
         let l = looper, e = l.engine
-        let b = e.beat()
-        let flash = e.click && e.playing && b >= 0 && b.truncatingRemainder(dividingBy: 1) < 0.15
+        let flash = NSColor(Theme.c(Theme.accent).opacity(0.25))
         PanelButton(tap: "Click", shift: "Swing", hold: "Tempo", tint: e.click ? Theme.accent : nil) { l.toggleClick() }
-            .overlay(RoundedRectangle(cornerRadius: 7).fill(Theme.c(Theme.accent).opacity(flash ? 0.25 : 0)).allowsHitTesting(false))
+            .overlay(LiveLight(shape: .fill(radius: 7)) {
+                let b = e.beat()
+                return e.click && e.playing && b >= 0 && b.truncatingRemainder(dividingBy: 1) < 0.15 ? flash : nil
+            }.allowsHitTesting(false))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.c("#4aa8c4"), lineWidth: l.holding == "tempo" ? 2 : 0).allowsHitTesting(false))
             .onScrollWheel { dy, shift in (shift || l.shiftDown) ? l.swing(dy) : l.tempo(dy) }
     }
@@ -154,7 +156,7 @@ struct NoteButton: View {
     var body: some View {
         let l = looper
         PanelButton(tap: l.notePanel ? "Hide" : "Play", pageOn: l.notePanel, action: { l.notePanel.toggle() }) {
-            TypeIcon(kind: l.isDrums(l.engine.selected) ? .pads : .keys, color: Theme.c(Theme.text)).frame(width: 28, height: 14).padding(.top, 2)
+            TypeIcon(kind: l.isDrums(l.engine.selected) ? .pads : .keys, color: Theme.c(Theme.text)).equatable().frame(width: 28, height: 14).padding(.top, 2)
         }
     }
 }
@@ -191,7 +193,7 @@ struct LeftColumn: View {
                 .frame(height: sq)
         }
     }
-    private func icon(_ k: IconKind) -> some View { TypeIcon(kind: k, color: Theme.c(Theme.text)).frame(width: 28, height: 14).padding(.top, 4) }
+    private func icon(_ k: IconKind) -> some View { TypeIcon(kind: k, color: Theme.c(Theme.text)).equatable().frame(width: 28, height: 14).padding(.top, 4) }
 }
 
 struct RightColumn: View {
@@ -229,15 +231,17 @@ struct RightColumn: View {
 struct JamButton: View {
     @EnvironmentObject var looper: Looper
     var body: some View {
-        let l = looper, fill = l.engine.fillState()
-        let lit = fill == "armed" || (fill == "playing" && l.engine.fillHit())
+        let l = looper, e = l.engine
         Button { l.jamButton() } label: {
             ZStack(alignment: .topLeading) {
                 Text("0").font(.mono(18, .semibold)).foregroundStyle(Theme.c(l.jam ? Theme.text : Theme.muted)).padding(.leading, 9).padding(.top, 6)
-                Image(systemName: "circle.grid.2x2.fill").font(.system(size: 12))
-                    .foregroundStyle(lit ? Color(hex: "#3ddc84") : fill == "playing" ? Color(hex: "#1f5f3c") : Theme.c(l.jam ? "#8a92a1" : "#4d5462"))
-                    .shadow(color: lit ? Color(hex: "#3ddc84") : .clear, radius: 4)
-                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 9).padding(.top, 9)
+                LiveLight(shape: .dot(size: 9)) {
+                    let fill = e.fillState()
+                    if fill == "armed" || (fill == "playing" && e.fillHit()) { return NSColor(Color(hex: "#3ddc84")) }
+                    return fill == "playing" ? NSColor(Color(hex: "#1f5f3c")) : nil
+                }
+                .frame(width: 9, height: 9)
+                .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 11).padding(.top, 11)
                 HStack(spacing: 5) {
                     Image(systemName: "music.note").font(.system(size: 10))
                     Text("Jam").font(.system(size: 13))
@@ -260,7 +264,9 @@ struct TrackRow: View {
     let sq: CGFloat
     var body: some View {
         HStack(spacing: PanelView.gap) {
-            ForEach(0..<Looper.trackCount, id: \.self) { t in TrackButton(t: t).frame(height: sq) }
+            ForEach(0..<Looper.trackCount, id: \.self) { t in
+                TrackButton(t: t).frame(height: sq)
+            }
         }
     }
 }
@@ -273,7 +279,6 @@ struct TrackButton: View {
         let track = e.tracks[t]
         let selected = t == e.selected && !l.jam
         let audible = l.audio.audible(t)
-        let sounding = !e.loopSounding(t).isEmpty || !l.heldNotes(t).isEmpty
         let bars = track.loop.map { Int($0.length / e.beatsPerBar) } ?? 0
         Button { l.select(t) } label: {
             ZStack(alignment: .topLeading) {
@@ -284,18 +289,17 @@ struct TrackButton: View {
                         Text("FX").font(.system(size: 9, weight: .bold)).tracking(0.5).foregroundStyle(Theme.c("#10141a"))
                             .padding(.horizontal, 4).padding(.vertical, 1).background(RoundedRectangle(cornerRadius: 4).fill(Theme.c("#a58af5")))
                     }
-                    Circle().fill(sounding && audible ? Theme.c(c) : Theme.c("#2a2f39")).frame(width: 8, height: 8)
-                        .shadow(color: sounding && audible ? Theme.c(c) : .clear, radius: 3)
+                    TrackDot(t: t, color: c, audible: audible)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 10).padding(.top, 8)
                 GeometryReader { g in
-                    MiniRoll(engine: e, track: t, color: c, kit: d.isDrums)
+                    TrackLive(t: t, color: c, kit: d.isDrums)
                         .frame(width: g.size.width - 18, height: max(0, g.size.height - 32 - 46))
                         .offset(x: 9, y: 32)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        TypeIcon(kind: d.kind.icon, color: Theme.c(c)).frame(width: 16, height: 8).opacity(0.9)
+                        TypeIcon(kind: d.kind.icon, color: Theme.c(c)).equatable().frame(width: 16, height: 8).opacity(0.9)
                         Text(l.nameOf(t)).font(.system(size: 13)).foregroundStyle(Theme.c(track.notes.isEmpty && track.clips.isEmpty ? Theme.muted : Theme.text))
                             .opacity(audible ? 1 : 0.4).lineLimit(1).truncationMode(.tail)
                     }
@@ -314,6 +318,29 @@ struct TrackButton: View {
             .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(Theme.c(Theme.rec), lineWidth: e.rec != .idle && e.recTrack == t ? 2 : 0).padding(-4))
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
+    }
+}
+
+/// The parts of a track button that move with time: its mini roll, and its light while it sounds.
+struct TrackLive: View {
+    @EnvironmentObject var looper: Looper
+    let t: Int
+    let color: String
+    let kit: Bool
+    var body: some View {
+        MiniRoll(engine: looper.engine, track: t, color: color, kit: kit)
+    }
+}
+
+struct TrackDot: View {
+    @EnvironmentObject var looper: Looper
+    let t: Int
+    let color: String
+    let audible: Bool
+    var body: some View {
+        let l = looper, t = self.t, c = NSColor(Theme.c(color)), audible = self.audible
+        LiveLight(shape: .dot(size: 8)) { audible && (!l.engine.loopSounding(t).isEmpty || !l.heldNotes(t).isEmpty) ? c : nil }
+            .frame(width: 8, height: 8)
     }
 }
 
@@ -376,31 +403,18 @@ struct LooperPage: View {
 struct SequencerView: View {
     @EnvironmentObject var looper: Looper
     var body: some View {
-        let l = looper, e = l.engine, sel = e.selected, d = l.inst(sel)
-        let view = e.view(sel), bpb = e.beatsPerBar
-        let bars = Int(view.length / bpb)
-        let b = e.beat()
-        let beatIdx = e.playing && b >= 0 ? Int(b.truncatingRemainder(dividingBy: bpb)) : -1
+        let l = looper, sel = l.engine.selected, d = l.inst(sel)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text(l.jam ? "Jam" : "Track \(sel + 1)").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.c(Theme.text))
                 InstrumentMenu()
                 Text(octaveText).font(.mono(12)).foregroundStyle(Theme.c(Theme.muted))
                 Spacer()
-                Text(bars > 0 ? "\(bars)-bar loop" : e.tracks[sel].notes.isEmpty ? "empty" : "recording…").font(.mono(12)).foregroundStyle(Theme.c(Theme.muted))
-                Text(l.status()).font(.system(size: 12)).foregroundStyle(statusColor).lineLimit(1)
-                Text(e.playing ? "\(Int(view.head / bpb) + 1).\(Int(view.head.truncatingRemainder(dividingBy: bpb)) + 1)" : "1.1")
-                    .font(.mono(14, .semibold)).foregroundStyle(Theme.c(Theme.text)).frame(minWidth: 34, alignment: .trailing)
-                HStack(spacing: 5) {
-                    ForEach(0..<Int(bpb), id: \.self) { i in
-                        Circle().fill(i == beatIdx ? Theme.c(i == 0 ? Theme.accent : Theme.text) : Theme.c(Theme.panel2))
-                            .overlay(Circle().strokeBorder(Theme.c(Theme.line))).frame(width: 8, height: 8)
-                    }
-                }
+                SequencerStatus()
             }
             .padding(.horizontal, 12).frame(height: 40)
             .background(Theme.c("#13161b"))
-            RollView(view: view, beatsPerBar: bpb, rows: l.isAudio(sel) ? .audio : l.rows(sel), color: d.color)
+            SequencerRoll()
         }
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.c(Theme.line)))
@@ -416,12 +430,48 @@ struct SequencerView: View {
         default: return "Octave C\(l.octaves[sel])"
         }
     }
+}
+
+/// The sequencer's live readouts: loop length, status, bar.beat and the beat lights.
+struct SequencerStatus: View {
+    @EnvironmentObject var looper: Looper
+    var body: some View {
+        let l = looper, e = l.engine, sel = e.selected
+        let view = e.view(sel), bpb = e.beatsPerBar
+        let bars = Int(view.length / bpb)
+        let b = e.beat()
+        let beatIdx = e.playing && b >= 0 ? Int(b.truncatingRemainder(dividingBy: bpb)) : -1
+        HStack(spacing: 12) {
+            Text(bars > 0 ? "\(bars)-bar loop" : e.tracks[sel].notes.isEmpty ? "empty" : "recording…").font(.mono(12)).foregroundStyle(Theme.c(Theme.muted))
+            Text(l.status()).font(.system(size: 12)).foregroundStyle(statusColor).lineLimit(1)
+            Text(e.playing ? "\(Int(view.head / bpb) + 1).\(Int(view.head.truncatingRemainder(dividingBy: bpb)) + 1)" : "1.1")
+                .font(.mono(14, .semibold)).foregroundStyle(Theme.c(Theme.text)).frame(minWidth: 34, alignment: .trailing)
+            HStack(spacing: 5) {
+                ForEach(0..<Int(bpb), id: \.self) { i in
+                    Circle().fill(i == beatIdx ? Theme.c(i == 0 ? Theme.accent : Theme.text) : Theme.c(Theme.panel2))
+                        .overlay(Circle().strokeBorder(Theme.c(Theme.line))).frame(width: 8, height: 8)
+                }
+            }
+        }
+    }
     private var statusColor: Color {
         switch looper.engine.rec {
         case .armed, .recording, .closing: Theme.c(Theme.rec)
         case .overdub: Theme.c(Theme.accent)
         case .idle: Theme.c(Theme.muted)
         }
+    }
+}
+
+struct SequencerRoll: View {
+    @EnvironmentObject var looper: Looper
+    var body: some View {
+        let l = looper, sel = l.engine.selected
+        let e = l.engine
+        RollView(view: e.view(sel), beatsPerBar: l.engine.beatsPerBar, rows: l.isAudio(sel) ? .audio : l.rows(sel), color: l.inst(sel).color, head: { [e] in
+            let d = e.display()
+            return (d.span > 0 ? d.head / d.span : 0, d.recording && e.rec != .idle && e.recTrack == e.selected)
+        })
     }
 }
 
@@ -476,7 +526,7 @@ extension Looper {
     func rows(_ t: Int) -> RollRows {
         if isDrums(t) {
             let names = inst(t).padShort
-            return RollRows(count: KIT.count, rowOf: kitPad, label: { i in i < names.count && !names[i].isEmpty ? names[i] : KIT[i].short },
+            return RollRows(key: "kit:" + names.joined(separator: ","), count: KIT.count, rowOf: kitPad, label: { i in i < names.count && !names[i].isEmpty ? names[i] : KIT[i].short },
                             major: { $0 == 0 || $0 == 8 }, black: { $0 >= 8 })
         }
         // Pitched: whole octaves covering what's recorded, plus the keyboard's octave on the selected track.
@@ -486,7 +536,7 @@ extension Looper {
         lo = (lo / 12) * 12
         hi = (hi / 12) * 12 + 11
         let base = lo
-        return RollRows(count: hi - lo + 1, rowOf: { $0 >= base && $0 <= hi ? $0 - base : -1 },
+        return RollRows(key: "pitch:\(lo)-\(hi)", count: hi - lo + 1, rowOf: { $0 >= base && $0 <= hi ? $0 - base : -1 },
                         label: { i in NOTE_NAMES[(base + i) % 12] + ((base + i) % 12 == 0 ? "\((base + i) / 12 - 1)" : "") },
                         major: { (base + $0) % 12 == 0 }, black: { isBlack((base + $0) % 12) })
     }

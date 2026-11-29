@@ -2,23 +2,48 @@ import SwiftUI
 
 /// The vertical axis of a track's roll.
 struct RollRows {
+    let key: String                  // what it shows (for telling when a redraw is needed)
     let count: Int
     let rowOf: (Int) -> Int          // a note's row (0 at the bottom), or -1 off screen
     let label: (Int) -> String
     let major: (Int) -> Bool         // always labelled, even when rows are too thin for all
     let black: (Int) -> Bool         // shaded as a black-key row
 
-    static let audio = RollRows(count: 1, rowOf: { _ in -1 }, label: { _ in "" }, major: { _ in false }, black: { _ in false })
+    static let audio = RollRows(key: "audio", count: 1, rowOf: { _ in -1 }, label: { _ in "" }, major: { _ in false }, black: { _ in false })
 }
 
-/// The piano roll for one track: rows of pitches, bars across, a moving playhead (roll.js).
+/// The piano roll for one track: rows of pitches, bars across, a moving playhead (roll.js). The
+/// rows, grid and notes are drawn again only when they change; the playhead moves over them.
 struct RollView: View {
     let view: Engine.View
     let beatsPerBar: Double
     let rows: RollRows
     let color: String
+    /// Where the playhead is now (0-1 across the timeline) and whether it's recording.
+    let head: () -> (Double, Bool)
 
-    private static let gutter: CGFloat = 52, ruler: CGFloat = 18
+    static let gutter: CGFloat = 52, ruler: CGFloat = 18
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RollGrid(view: view, beatsPerBar: beatsPerBar, rows: rows, color: color).equatable()
+            LiveLine(fraction: { head().0 }, color: { NSColor(Color(hex: head().1 ? "#ff5f5f" : "#e9ecf1")) }, width: 1.5, inset: Self.gutter)
+        }
+    }
+}
+
+struct RollGrid: View, Equatable {
+    let view: Engine.View
+    let beatsPerBar: Double
+    let rows: RollRows
+    let color: String
+
+    static func == (a: RollGrid, b: RollGrid) -> Bool {
+        a.view.span == b.view.span && a.view.recording == b.view.recording && a.view.notes == b.view.notes && a.view.clips == b.view.clips
+            && a.beatsPerBar == b.beatsPerBar && a.rows.key == b.rows.key && a.color == b.color
+    }
+
+    private static let gutter = RollView.gutter, ruler = RollView.ruler
 
     var body: some View {
         Canvas { ctx, size in
@@ -89,13 +114,6 @@ struct RollView: View {
                 }
                 ctx.fill(p, with: .color(fill))
             }
-
-            // Playhead
-            let hx = x(view.head).rounded() + 0.5
-            var head = Path()
-            head.move(to: CGPoint(x: hx, y: 0))
-            head.addLine(to: CGPoint(x: hx, y: h))
-            ctx.stroke(head, with: .color(Color(hex: view.recording ? "#ff5f5f" : "#e9ecf1")), lineWidth: 1.5)
         }
     }
 }
@@ -109,20 +127,45 @@ struct MiniRoll: View {
     let kit: Bool
 
     var body: some View {
-        Canvas { ctx, size in
-            let w = size.width, h = size.height
-            let t = engine.tracks[track]
-            guard let loop = t.loop else { return }
-            let L = loop.length
-            let W = min(L, 4 * engine.beatsPerBar)
+        let t = engine.tracks[track]
+        if let loop = t.loop {
+            let L = loop.length, W = min(L, 4 * engine.beatsPerBar)
             let pos = engine.playing ? engine.trackPos(track, engine.beat()) : 0
             let from = (pos / W).rounded(.down) * W
+            ZStack {
+                MiniGrid(notes: t.notes.compactMap { n in n.dur.map { (n.note, n.start, $0) } }, clips: t.clips.filter { $0.audioForPeaks != nil },
+                         L: L, W: W, from: from, color: color, kit: kit).equatable()
+                LiveLine(fraction: { [engine, track] in
+                    guard engine.playing, engine.tracks[track].loop != nil else { return nil }
+                    let p = engine.trackPos(track, engine.beat())
+                    return (p - (p / W).rounded(.down) * W) / W
+                }, color: { NSColor(Color(hex: "#e9ecf1").opacity(0.55)) }, width: 1)
+            }
+        }
+    }
+}
+
+struct MiniGrid: View, Equatable {
+    let notes: [(Int, Double, Double)]
+    let clips: [Clip]
+    let L: Double, W: Double, from: Double
+    let color: String
+    let kit: Bool
+
+    static func == (a: MiniGrid, b: MiniGrid) -> Bool {
+        a.L == b.L && a.W == b.W && a.from == b.from && a.color == b.color && a.kit == b.kit && a.notes.count == b.notes.count
+            && zip(a.notes, b.notes).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 && $0.2 == $1.2 }
+            && a.clips.count == b.clips.count && zip(a.clips, b.clips).allSatisfy { $0 === $1 }
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
             func x(_ b: Double) -> CGFloat { CGFloat((b - from) / W) * w }
             let fill = Color(hex: color)
-
-            if !t.clips.isEmpty {
+            if !clips.isEmpty {
                 let n = max(1, Int((w * CGFloat(L / W)).rounded())), mid = h / 2
-                for c in t.clips {
+                for c in clips {
                     let peaks = c.peaks(n)
                     if peaks.isEmpty { continue }
                     let i0 = Int((from / L * Double(n)).rounded())
@@ -134,26 +177,20 @@ struct MiniRoll: View {
                     ctx.fill(p, with: .color(fill.opacity(0.8)))
                 }
             }
-
-            let notes = t.notes.filter { $0.dur != nil }
             if !notes.isEmpty {
-                let used = Array(Set(notes.map(\.note))).sorted()
+                let used = Array(Set(notes.map(\.0))).sorted()
                 let row: (Int) -> Int = kit ? { used.firstIndex(of: $0) ?? 0 } : { $0 }
                 let lo = row(used.first!), hi = row(used.last!)
                 let range = Double(max(hi - lo, kit ? 3 : 6))
                 let bar = max(1.5, min(3, h / CGFloat(range + 1)))
                 let pad = (range - Double(hi - lo)) / 2
                 var p = Path()
-                for n in notes where n.start >= from && n.start < from + W {
-                    let y = h - bar - CGFloat((Double(row(n.note) - lo) + pad) / range) * (h - bar)
-                    let x0 = x(n.start)
-                    p.addRect(CGRect(x: x0, y: y, width: max(1.5, min(x(n.start + n.dur!), w) - x0 - 0.5), height: bar))
+                for n in notes where n.1 >= from && n.1 < from + W {
+                    let y = h - bar - CGFloat((Double(row(n.0) - lo) + pad) / range) * (h - bar)
+                    let x0 = x(n.1)
+                    p.addRect(CGRect(x: x0, y: y, width: max(1.5, min(x(n.1 + n.2), w) - x0 - 0.5), height: bar))
                 }
                 ctx.fill(p, with: .color(fill.opacity(0.9)))
-            }
-
-            if engine.playing {
-                ctx.fill(Path(CGRect(x: x(pos).rounded(), y: 0, width: 1, height: h)), with: .color(Color(hex: "#e9ecf1").opacity(0.55)))
             }
         }
     }

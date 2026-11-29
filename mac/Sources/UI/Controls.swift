@@ -42,14 +42,24 @@ struct Knob: View {
                     if setPan != nil && (NSEvent.modifierFlags.contains(.shift) || shiftHeld()) { setPan?(panDflt) } else { set(dflt) }
                 })
             if let pan {
-                PanStrip(value: pan, color: color, lit: shiftHeld())
+                PanStrip(value: pan, color: color, lit: shiftHeld()).equatable()
             } else if let label {
                 Text(label.uppercased()).font(.system(size: 10)).tracking(0.6).foregroundStyle(Theme.c(Theme.muted)).lineLimit(1)
             }
         }
     }
 
-    private var dial: some View {
+    private var dial: some View { Dial(value: value, color: color, size: size, dim: dim).equatable() }
+}
+
+/// A knob's face: redrawn only when its value or look changes.
+struct Dial: View, Equatable {
+    let value: Double
+    let color: String
+    let size: CGFloat
+    let dim: Bool
+
+    var body: some View {
         Canvas { ctx, sz in
             let r = sz.width / 2, c = CGPoint(x: r, y: r)
             func arc(_ from: Double, _ to: Double) -> Path {
@@ -73,7 +83,7 @@ struct Knob: View {
 }
 
 /// The left-right position under a track knob: a strip with a centre mark, filled from the centre.
-struct PanStrip: View {
+struct PanStrip: View, Equatable {
     let value: Double
     let color: String
     let lit: Bool
@@ -152,7 +162,8 @@ extension PanelButton where Extra == EmptyView {
 }
 
 /// The tempo readout: an old calculator's orange seven-segment digits behind dark glass.
-struct LCD: View {
+struct LCD: View, Equatable {
+    static func == (a: LCD, b: LCD) -> Bool { a.value == b.value && a.unit == b.unit }
     let value: Int
     let unit: String
 

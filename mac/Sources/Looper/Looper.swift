@@ -16,8 +16,6 @@ final class Looper: ObservableObject {
     let audio: AudioOut
     let engine: Engine
 
-    /// Ticks at the display's rate: views that show time (playhead, lights) redraw on it.
-    @Published var frame = 0
 
     @Published var page: Page = .looper
     @Published var jam = false                    // no track selected (the Jam button)
@@ -133,7 +131,27 @@ final class Looper: ObservableObject {
                 for t in 0..<Self.trackCount { trackPeaks[t] = max(trackPeaks[t] * 0.9, p[t]) }
             }
         }
-        frame &+= 1
+        Live.shared.tick()
+        // Everything else redraws when the looper's state changes (a take closing on its bar line, a
+        // fill ending...), which happens on the clock too, not only on a press.
+        let sig = signature()
+        if sig != lastSignature { lastSignature = sig; objectWillChange.send() }
+    }
+
+    private var lastSignature = ""
+    /// What the panel shows that changes on the clock, not on a press: the beat (position, beat
+    /// lights), each mini roll's page, held notes growing while recording, the keys sounding.
+    private func signature() -> String {
+        let e = engine, b = e.beat()
+        var s = "\(e.playing)\(e.rec.rawValue)\(e.recTrack)\(e.selected)\(e.bpm)\(e.swing)\(e.click)\(e.canRedo())\(e.fillState() ?? "-")"
+        if e.playing { s += "b\(Int((b).rounded(.down)))" }
+        if e.rec != .idle && !heldNotes(e.recTrack).isEmpty { s += "h\(Int((b * 8).rounded(.down)))" }
+        for (i, t) in e.tracks.enumerated() {
+            s += "|\(t.loop?.length ?? 0),\(t.notes.count),\(t.clips.count),\(t.clips.filter { $0.samples != nil }.count),\(t.quant.rawValue)"
+            if e.playing, let l = t.loop { s += ",p\(Int((e.trackPos(i, b) / min(l.length, 4 * e.beatsPerBar)).rounded(.down)))" }
+        }
+        if notePanel { s += "k" + e.loopSounding(e.selected).sorted().map(String.init).joined(separator: ",") + "/" + heldNotes(e.selected).sorted().map(String.init).joined(separator: ",") }
+        return s
     }
 
     // ---- what a track plays -------------------------------------------------------------------

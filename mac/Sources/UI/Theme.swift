@@ -39,7 +39,7 @@ extension Font {
 /// The small pictures for instrument types (styles.css's --icon-*), drawn in a 28 x 14 box.
 enum IconKind { case keys, pads, wave, midi, synth }
 
-struct TypeIcon: View {
+struct TypeIcon: View, Equatable {
     let kind: IconKind
     var color: Color = .white
     var body: some View {
