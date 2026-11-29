@@ -30,8 +30,6 @@ final class Circuit {
         static let off = 0, white = 0x01, dim = 0x02, red = 0x53, dimRed = 0x54, green = 0x17, amber = 0x2B
     }
     static let quantCode: [Quant: Int] = [.off: C.red, .mid: C.amber, .strong: C.green]
-    static let kitCode = 0x4D, audioCode = 0x2D, midiCode = 0x09, synthCode = 0x32, ownCode = 0x17
-    static let instCode = ["smp:Grand Piano": 0x2B, "smp:Upright Bass": 0x45, "smp:Cello": 0x53, "smp:Vibraphone": 0x13, "smp:Harp": 0x49]
 
     // Pads 0-31, so column = track. Track view: row 1 mute, row 2 solo, rows 3-4 a 16-step view of
     // the bar. Note mode: two octaves (rows 1-2 upper, 3-4 lower; black keys above white), or on a
@@ -56,6 +54,7 @@ final class Circuit {
     private var tempoHeld = false, tempoTurned = false
     private var lastFilter: Int?
     private var knobFilter: Double?
+    private var filterWaiting = false
     private var timer: Timer?
     private var settingsTurn = 0
 
@@ -191,7 +190,8 @@ final class Circuit {
 
     /// The master filter knob: the filter follows its position, so the centre detent is "off". With
     /// Shift it turns the click level, with Tempo held the tempo (Shift too: swing). After those (or
-    /// the filter moved on screen) the filter picks up only once the knob comes round to it.
+    /// the filter moved on screen) the filter picks up only once the knob comes round to it, or
+    /// straight away in the detent, which is always "off".
     private func filterKnob(_ pos: Int) {
         let l = looper
         let prev = lastFilter, d = prev.map { pos - $0 } ?? 0
@@ -206,11 +206,19 @@ final class Circuit {
             if d != 0 { l.setClickLevel(l.levels.click + Double(d) / 127) }
             return
         }
-        if let prev, knobFilter != l.levels.filter {
+        // In its detent the knob always means "off", whatever the filter was doing (it may jump).
+        let detent = abs(Double(pos) - 63.5) <= 2
+        if let prev, knobFilter != l.levels.filter, !detent {
             let at = l.levels.filter * 127
-            if abs(Double(pos) - at) > 2 && (Double(prev) - at) * (Double(pos) - at) > 0 { return }   // not reached yet
+            if abs(Double(pos) - at) > 2 && (Double(prev) - at) * (Double(pos) - at) > 0 {   // not reached yet
+                if !filterWaiting { Log.info("filter knob at \(pos) waits for the filter at \(Int(at.rounded()))") }
+                filterWaiting = true
+                return
+            }
         }
-        l.setFilter(Double(pos) / 127)
+        if filterWaiting { Log.info("filter knob picked up at \(pos)\(detent ? " (detent)" : "")") }
+        filterWaiting = false
+        l.setFilter(detent ? 0.5 : Double(pos) / 127)
         knobFilter = l.levels.filter
     }
 
@@ -240,17 +248,7 @@ final class Circuit {
 
     // ---- lights -----------------------------------------------------------------------------------
 
-    private func code(_ key: String) -> Int {
-        if let c = Self.instCode[key] { return c }
-        switch looper.registry[key]?.kind {
-        case .kit: return Self.kitCode
-        case .audio: return Self.audioCode
-        case .midi: return Self.midiCode
-        case .synth: return Self.synthCode
-        case .sampled: return Self.ownCode
-        case nil: return C.white
-        }
-    }
+    private func code(_ key: String) -> Int { looper.registry[key]?.code ?? C.white }
 
     private func frame() -> [Int] {
         let l = looper, e = l.engine, sel = e.selected
@@ -276,7 +274,7 @@ final class Circuit {
         f[led(B.kits)] = l.page == .kits ? C.white : C.dim
         f[led(B.audio)] = l.page == .audio ? C.white : C.dim
         f[led(B.fx)] = l.page == .fx ? C.white : C.dim
-        f[led(B.synth)] = l.page == .synth ? C.white : l.isSynth(sel) ? Self.synthCode : C.dim
+        f[led(B.synth)] = l.page == .synth ? C.white : l.isSynth(sel) ? PadColor.magenta : C.dim
         f[led(B.save)] = l.dirty ? C.white : C.dim
         f[led(B.open)] = C.dim
         f[led(B.scales)] = l.notePanel ? C.white : C.dim

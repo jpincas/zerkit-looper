@@ -103,8 +103,8 @@ struct KnobRow: View {
                     .frame(width: col)
             }
             let alt = l.shiftDown
-            Knob(value: alt ? l.levels.click : l.levels.filter, size: 60, label: alt ? "Click" : "Filter", dflt: 0.5,
-                 set: { alt ? l.setClickLevel($0) : l.setFilter($0) })
+            Knob(value: alt ? l.levels.click : l.levels.filter, size: 60, label: "Filter", shiftLabel: "Click", dflt: 0.5,
+                 shiftHeld: { alt }, set: { alt ? l.setClickLevel($0) : l.setFilter($0) })
                 .frame(width: PanelView.side)
         }
         .frame(height: 86)

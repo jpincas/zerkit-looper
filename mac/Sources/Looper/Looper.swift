@@ -83,7 +83,7 @@ final class Looper: ObservableObject {
 
     init() {
         registry.registerBuiltIns()
-        registry.add(InstrumentDef(key: SYNTH_KEY, name: "Synth", color: SYNTH_COLOR, kind: .synth, octave: 3))
+        registry.add(InstrumentDef(key: SYNTH_KEY, name: "Synth", kind: .synth, octave: 3))
         audio = AudioOut(trackCount: Self.trackCount, registry: registry)
         engine = Engine(out: audio, trackCount: Self.trackCount)
 
@@ -435,4 +435,4 @@ final class Looper: ObservableObject {
 }
 
 let SYNTH_KEY = "synth"
-let SYNTH_COLOR = "#f07acb"
+let SYNTH_COLOR = PadColor.screen(PadColor.magenta)

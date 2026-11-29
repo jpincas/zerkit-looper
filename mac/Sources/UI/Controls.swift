@@ -8,6 +8,8 @@ struct Knob: View {
     var color: String = Theme.text
     var size: CGFloat = 52
     var label: String? = nil
+    /// What it turns with Shift held, named beside its label as the buttons do (⇧ and grey).
+    var shiftLabel: String? = nil
     var dflt: Double = 0.5
     var dim = false
     /// A second value it turns with Shift held (-1..1), shown as a left-right strip under it.
@@ -44,7 +46,18 @@ struct Knob: View {
             if let pan {
                 PanStrip(value: pan, color: color, lit: shiftHeld()).equatable()
             } else if let label {
-                Text(label.uppercased()).font(.system(size: 10)).tracking(0.6).foregroundStyle(Theme.c(Theme.muted)).lineLimit(1)
+                let held = shiftHeld()
+                HStack(spacing: 5) {
+                    Text(label.uppercased()).font(.system(size: 10)).tracking(0.6)
+                        .foregroundStyle(Theme.c(Theme.muted)).opacity(shiftLabel != nil && held ? 0.5 : 1)
+                    if let shiftLabel {
+                        HStack(spacing: 2) {
+                            Image(systemName: "shift").font(.system(size: 8))
+                            Text(shiftLabel.uppercased()).tracking(0.6)
+                        }
+                        .font(.system(size: 9)).foregroundStyle(Theme.c(held ? Theme.text : Theme.muted)).opacity(held ? 1 : 0.6)
+                    }
+                }.lineLimit(1)
             }
         }
     }

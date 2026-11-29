@@ -26,7 +26,6 @@ struct KeysArea: View {
         }
         .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 14)
         .frame(height: KeysArea.height)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.c(Theme.line)).frame(height: 1) }
     }
 }
 

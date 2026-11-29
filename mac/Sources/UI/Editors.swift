@@ -270,7 +270,7 @@ final class AudioDraft: ObservableObject {
             looper.audioOn[old] = nil
             for t in 0..<Looper.trackCount where looper.audio.instruments[t] == old { looper.audio.setInstrument(t, key) }
         }
-        let d = looper.registry[key] ?? InstrumentDef(key: key, name: n, color: colorFor(n, ["#c9d46a", "#e0a95a", "#6ad4b8", "#d48ae0", "#8ab4f8", "#e07a7a"], seed: 3), kind: .audio)
+        let d = looper.registry[key] ?? InstrumentDef(key: key, name: n, kind: .audio)
         d.input = input.isEmpty ? nil : input
         looper.registry.add(d)
         if looper.audioOn[key] == nil { looper.audioOn[key] = true }

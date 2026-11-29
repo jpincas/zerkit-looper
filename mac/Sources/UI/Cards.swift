@@ -106,7 +106,7 @@ extension Looper {
     /// The Instruments page: the melodic instruments (tap: in or out of Instrument's cycle).
     var instrumentCards: Cards {
         cardsFor("presets") { c in
-            c.items = { [unowned self] in registry.all.filter { $0.kind == .sampled }.map { .init(key: $0.key, name: $0.name, color: $0.color, code: Circuit.instCode[$0.key] ?? Circuit.ownCode) } }
+            c.items = { [unowned self] in registry.all.filter { $0.kind == .sampled }.map { .init(key: $0.key, name: $0.name, color: $0.color, code: $0.code) } }
             c.isOn = { [unowned self] in presetOn[$0] == true }
             c.current = { [unowned self] in audio.instruments[engine.selected] == $0 }
             c.toggle = { [unowned self] in presetOn[$0] = !(presetOn[$0] ?? false) }
@@ -123,7 +123,7 @@ extension Looper {
     var kitCards: Cards {
         cardsFor("kits") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .kit }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-                .map { .init(key: $0.key, name: $0.name, color: $0.color, code: Circuit.kitCode) } }
+                .map { .init(key: $0.key, name: $0.name, color: $0.color, code: $0.code) } }
             c.isOn = { [unowned self] in kitOn[$0] != false }
             c.current = { [unowned self] in audio.instruments[engine.selected] == $0 }
             c.toggle = { [unowned self] in kitOn[$0] = kitOn[$0] == false }
@@ -149,7 +149,7 @@ extension Looper {
     var audioCards: Cards {
         cardsFor("audio") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .audio }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-                .map { .init(key: $0.key, name: $0.name, color: $0.color, code: Circuit.audioCode) } }
+                .map { .init(key: $0.key, name: $0.name, color: $0.color, code: $0.code) } }
             c.isOn = { [unowned self] in audioOn[$0] != false }
             c.current = { [unowned self] in audio.instruments[engine.selected] == $0 }
             c.toggle = { [unowned self] in audioOn[$0] = audioOn[$0] == false }
@@ -168,7 +168,7 @@ extension Looper {
     var midiCards: Cards {
         cardsFor("midi") { c in
             c.items = { [unowned self] in registry.all.filter { $0.kind == .midi }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-                .map { .init(key: $0.key, name: $0.name, color: $0.color, code: Circuit.midiCode) } }
+                .map { .init(key: $0.key, name: $0.name, color: $0.color, code: $0.code) } }
             c.isOn = { [unowned self] in midiOn[$0] != false }
             c.current = { [unowned self] in audio.instruments[engine.selected] == $0 }
             c.toggle = { [unowned self] in midiOn[$0] = midiOn[$0] == false }

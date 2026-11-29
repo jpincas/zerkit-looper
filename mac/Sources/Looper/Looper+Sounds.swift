@@ -30,13 +30,12 @@ extension Looper {
 
     // ---- audio instruments: a named audio input, kept on this Mac ---------------------------------
 
-    private static let audioColors = ["#c9d46a", "#e0a95a", "#6ad4b8", "#d48ae0", "#8ab4f8", "#e07a7a"]
 
     @discardableResult
     func ensureAudioInstrument(name: String, input: String?) -> String {
         let key = "audio:\(name)"
         if registry[key] == nil {
-            let d = InstrumentDef(key: key, name: name, color: colorFor(name, Self.audioColors, seed: 3), kind: .audio)
+            let d = InstrumentDef(key: key, name: name, kind: .audio)
             d.input = input
             registry.add(d)
             if audioOn[key] == nil { audioOn[key] = true }
@@ -54,7 +53,7 @@ extension Looper {
         for a in UserDefaults.standard.array(forKey: "audioInstruments") as? [[String: String]] ?? [] {
             guard let name = a["name"] else { continue }
             let key = "audio:\(name)"
-            let d = InstrumentDef(key: key, name: name, color: colorFor(name, Self.audioColors, seed: 3), kind: .audio)
+            let d = InstrumentDef(key: key, name: name, kind: .audio)
             d.input = a["input"].flatMap { $0.isEmpty ? nil : $0 }
             registry.add(d)
             if audioOn[key] == nil { audioOn[key] = true }

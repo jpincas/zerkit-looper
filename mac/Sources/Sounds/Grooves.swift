@@ -12,8 +12,8 @@ struct Groove {
     let notes: [(Double, Int, Int)]   // beat, GM drum note, velocity
     let fill: [(Double, Int, Int)]
 
-    static let kindColors = ["#e8795a", "#d9b84a", "#9a7ef0", "#5ab8e8"]
-    static let kindCodes = [0x2B, 0x2D, 0x49, 0x09]        // the same on the Circuit's pads
+    static let kindCodes = [PadColor.amber, PadColor.yellow, PadColor.purple, PadColor.blue]   // on the Circuit's pads
+    static let kindColors = kindCodes.map(PadColor.screen)                                      // the same on screen
 
     static let all: [Groove] = {
         guard let url = Bundle.main.url(forResource: "grooves-data", withExtension: "js"),

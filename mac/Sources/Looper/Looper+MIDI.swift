@@ -102,14 +102,13 @@ extension Looper {
 
     // ---- MIDI instruments out -------------------------------------------------------------------------
 
-    private static let midiColors = ["#6aa8f0", "#a58af5", "#f08ad0", "#5fd0e0", "#9ad06a", "#f0b06a"]
 
     /// A MIDI instrument: a named external instrument played over MIDI (an output and a channel, and
     /// optionally its own keyboard). Kept on this Mac.
     @discardableResult
     func registerMidiInstrument(name: String, output: String?, channel: Int, input: String?) -> String {
         let key = "midi:\(name)"
-        let d = registry[key] ?? InstrumentDef(key: key, name: name, color: colorFor(name, Self.midiColors, seed: 5), kind: .midi, octave: 4)
+        let d = registry[key] ?? InstrumentDef(key: key, name: name, kind: .midi, octave: 4)
         d.output = output
         d.channel = max(1, min(16, channel))
         d.input = input

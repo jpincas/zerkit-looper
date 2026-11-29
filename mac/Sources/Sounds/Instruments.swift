@@ -58,6 +58,8 @@ func colorFor(_ name: String, _ palette: [String], seed: UInt32) -> String {
 final class InstrumentDef {
     let key: String
     var name: String
+    /// Its colour on the Circuit's pads (a PadColor code), and the same colour on screen.
+    let code: Int
     var color: String
     var octave: Int?
     let kind: InstrumentKind
@@ -80,10 +82,11 @@ final class InstrumentDef {
     var output: String?
     var channel = 1
 
-    init(key: String, name: String, color: String, kind: InstrumentKind, octave: Int? = nil) {
+    init(key: String, name: String, kind: InstrumentKind, octave: Int? = nil) {
         self.key = key
         self.name = name
-        self.color = color
+        self.code = PadColor.code(kind: kind, name: name)
+        self.color = PadColor.screen(code)
         self.kind = kind
         self.octave = octave
     }
@@ -115,8 +118,6 @@ final class Instruments {
 
     // ---- built-in sounds ----------------------------------------------------------------------
 
-    static let samplerColors = ["#e8c26a", "#d0805a", "#7fc4e0", "#c7b7f0", "#9ad06a", "#f08ad0"]
-    static let kitColors = ["#e8795a", "#5ab8e8", "#d9b84a", "#9a7ef0", "#5fd39a", "#e86fb0", "#7fd0d6", "#c7d46a"]
 
     /// The built-in kits and sampled instruments, from the app's Resources (the same folders the
     /// browser version ships). Their audio loads later (load(_:)).
@@ -149,7 +150,7 @@ final class Instruments {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               json["format"] as? String == "zerkit-kit" else { return nil }
         let name = json["name"] as? String ?? fallbackName
-        let def = InstrumentDef(key: "kit:\(name)", name: name, color: colorFor(name, kitColors, seed: 7), kind: .kit)
+        let def = InstrumentDef(key: "kit:\(name)", name: name, kind: .kit)
         let pads = json["pads"] as? [Any] ?? []
         def.padFiles = (0..<KIT.count).map { i in
             guard i < pads.count, let p = pads[i] as? [String: Any], let file = p["file"] as? String else { return nil }
@@ -165,7 +166,7 @@ final class Instruments {
         guard let data = try? Data(contentsOf: dir.appendingPathComponent("instrument.json")),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               json["format"] as? String == "zerkit-instrument", let name = json["name"] as? String else { return nil }
-        let def = InstrumentDef(key: "smp:\(name)", name: name, color: json["color"] as? String ?? colorFor(name, samplerColors, seed: 11),
+        let def = InstrumentDef(key: "smp:\(name)", name: name,
                                 kind: .sampled, octave: json["octave"] as? Int ?? 4)
         def.release = json["release"] as? Double ?? 0.5
         for z in json["zones"] as? [[String: Any]] ?? [] {
