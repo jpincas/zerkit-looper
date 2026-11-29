@@ -571,6 +571,8 @@ Kalimba, Stab). New synth tracks start on Classic.
 
 ## Development
 
+There's also a native Mac app, with its sound made by a C++ audio core: see [mac/](mac/README.md).
+
 Plain JavaScript ES modules, HTML and CSS: no framework, no bundler, no npm. Edit a file and
 refresh.
 

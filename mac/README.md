@@ -1,33 +1,75 @@
 # Zerkit for Mac
 
-The native macOS port of the looper. Work in progress.
+The looper as a native macOS app: the same panel, sounds, projects and Circuit Tracks control
+surface as the browser version, with the sound made by a C++ audio core instead of Web Audio.
 
-- `core/` is the audio core, in C++. It makes all the sound: transport, tracks, plugins, FX and
-  the mixer. It's platform-neutral, so it builds and is tested on Linux as well as macOS. The
-  app talks to it only through [`core/include/zerkit.h`](core/include/zerkit.h).
-- The Swift app (UI, files, CoreMIDI, audio devices) comes in phase 2.
+![The Plugins page with the synth, on the Mac](../docs/screenshots/mac-synth.png)
 
-## Building and testing the core
+## What's what
+
+| Folder | What |
+| --- | --- |
+| `core/` | The audio core, C++. Makes all the sound: sampled instruments and kits, the synth (plugin #1), the FX pedals, recorded clips, the mixer, the master stage and the click, every note on its exact frame. Also the audio inputs' histories. Platform-neutral: built and tested on Linux too. The app sees only [`core/include/zerkit.h`](core/include/zerkit.h). |
+| `Sources/Engine` | The looper: `engine.js` ported to Swift as it was (beats, the lookahead scheduler, takes, overdubs, undo and redo, grooves and fills). |
+| `Sources/Audio` | `AudioOut`: the core behind an AVAudioEngine, and the engine's `out`. `AudioInputs`: CoreAudio input devices, each captured by its own AUHAL unit. |
+| `Sources/MIDI` | CoreMIDI, and the Circuit Tracks (`circuit.js` ported). |
+| `Sources/Looper` | The app's state and actions (what `main.js` was), projects (`Session`), MIDI keyboards and instruments, audio tracks. |
+| `Sources/Sounds` | The instrument registry, presets, grooves. |
+| `Sources/UI` | The panel in SwiftUI. |
+| `Resources/presets.json` | The synth's and FX's layouts, presets and knob readouts, exported from the browser's own modules: `node mac/tools/export_presets.mjs`. |
+| `Tests/` | Headless tests of the looper's logic. |
+
+The built-in instruments, kits and grooves are the repository's own (`../instruments`,
+`../kits`, `../src/grooves-data.js`), copied into the app when it's built.
+
+### Plugins
+
+The browser's Synth section is **Plugins** here: built-in instruments, each one ours so that it
+maps straight onto the Circuit. The synth is the first. A plugin is two halves:
+
+- **its sound**, a `zk::Plugin` in the core (`core/src/voices.h`): notes on and off, parameters
+  by index, the tempo;
+- **its board**, a `Board` in Swift (`Sources/UI/Boards.swift`): eight columns, one per Circuit
+  pad column, each a main knob, three controls and a switch, plus 32 presets that lie on the pads
+  while Shift is held. The page on screen and the whole Circuit mapping come from the board.
+
+The FX pedalboard is a board too. A new plugin is a new `zk::Plugin` and a new `Board`.
+
+### Decisions
+
+- The engine stays in Swift with the browser's 120 ms lookahead; notes reach the core stamped with
+  their frame and play sample-accurately.
+- The reverb is a feedback delay network rather than the browser's long convolution (that would
+  cost about 10 GFLOP/s over eight tracks), calibrated to the browser's loudness.
+- Web Audio's quirks that set the balance are kept: biquad Q in dB for low- and high-passes, the
+  mono panning law, the compressor's automatic makeup gain.
+- Projects are the browser's format (`project.json` and 32-bit float WAVs), so they open in
+  either. The projects folder is `~/Music/Zerkit` (Dev: `~/Music/Zerkit Dev`), changeable in
+  Settings › Folder; your own kits and instruments live in it, as before.
+- Left in the browser: the Circuit firmware patcher (patch the Circuit once there) and the guide.
+- What moves with time on screen (playheads, lights) is Core Animation layers, outside SwiftUI:
+  about 7% of a core while playing.
+
+## Building
+
+The Spark has the repository; the Mac builds and runs it, over SSH, the same set-up as Topophile:
 
 ```bash
-cmake -S core -B core/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+mac/scripts/mac.sh run
 ```
+
+`build` only builds, `snapshot <png>` saves a picture of the window here (it renders itself, so
+it works with the Mac's screen locked), `test` runs the Swift tests, `logs` shows the log,
+`install` puts a release build in `/Applications` (only when asked). Launch options for
+snapshots and checks are listed in `Sources/App/Support.swift`.
+
+The core builds and tests on its own (Linux or Mac):
 
 ```bash
-cmake --build core/build && core/build/zk-tests
+cmake -S mac/core -B mac/core/build -G Ninja && cmake --build mac/core/build && mac/core/build/zk-tests
 ```
 
-Sanitizer builds: add `-DZK_SANITIZE=ON` (address + undefined behaviour) or `-DZK_TSAN=ON`
-(threads) and use a separate build folder. On Linux kernels with high address randomisation, TSan
-needs `setarch $(uname -m) -R core/build-tsan/zk-tests`.
-
-## Rendering offline
-
-`zk-render` plays a script of timed commands through the core and writes a WAV, so the sound can
-be checked without a Mac:
-
-```bash
-core/build/zk-render core/examples/chord.txt chord.wav
-```
-
-The script format is described at the top of [`core/tools/zk-render.cpp`](core/tools/zk-render.cpp).
+Sanitizer builds: `-DZK_SANITIZE=ON` or `-DZK_TSAN=ON` in their own build folder (on Linux kernels
+with high address randomisation, TSan needs `setarch $(uname -m) -R`). `zk-render` plays a script
+of timed commands through the core into a WAV (the format is at the top of
+[`core/tools/zk-render.cpp`](core/tools/zk-render.cpp)).
