@@ -62,22 +62,28 @@ struct Dial: View, Equatable {
     var body: some View {
         Canvas { ctx, sz in
             let r = sz.width / 2, c = CGPoint(x: r, y: r)
+            let ring = r * 0.84, w = max(3, r * 0.24)
             func arc(_ from: Double, _ to: Double) -> Path {
                 var p = Path()
-                p.addArc(center: c, radius: r * 0.78, startAngle: .degrees(from), endAngle: .degrees(to), clockwise: false)
+                p.addArc(center: c, radius: ring, startAngle: .degrees(from), endAngle: .degrees(to), clockwise: false)
                 return p
             }
-            // 0 at 135° (bottom left, in screen angles from +x, clockwise), 270° of travel.
-            let w = r * 0.42
-            ctx.stroke(arc(135, 405), with: .color(Theme.c("#343a46")), lineWidth: w)
-            if value > 0.001 { ctx.stroke(arc(135, 135 + 270 * value), with: .color(Theme.c(color).opacity(dim ? 0.45 : 1)), lineWidth: w) }
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.56, y: c.y - r * 0.56, width: r * 1.12, height: r * 1.12)), with: .color(Theme.c("#2b303a")))
-            // The pointer.
+            // The track and the value: 270° from the bottom left (135°, screen angles), round ends.
+            let round = StrokeStyle(lineWidth: w, lineCap: .round)
+            ctx.stroke(arc(135, 405), with: .color(Theme.c("#2e333d")), style: round)
+            if value > 0.004 { ctx.stroke(arc(135, 135 + 270 * value), with: .color(Theme.c(color).opacity(dim ? 0.45 : 1)), style: round) }
+            // The cap: lit from above, with a fine dark edge.
+            let cr = ring - w / 2 - max(2, r * 0.1)
+            let cap = Path(ellipseIn: CGRect(x: c.x - cr, y: c.y - cr, width: cr * 2, height: cr * 2))
+            ctx.fill(cap, with: .linearGradient(Gradient(colors: [Theme.c("#3a404c"), Theme.c("#23272f")]),
+                                                 startPoint: CGPoint(x: c.x, y: c.y - cr), endPoint: CGPoint(x: c.x, y: c.y + cr)))
+            ctx.stroke(cap, with: .color(.black.opacity(0.45)), lineWidth: 1)
+            // The pointer, on the cap.
             let a = Angle.degrees(135 + 270 * value).radians
             var p = Path()
-            p.move(to: CGPoint(x: c.x + cos(a) * r * 0.2, y: c.y + sin(a) * r * 0.2))
-            p.addLine(to: CGPoint(x: c.x + cos(a) * r * 0.72, y: c.y + sin(a) * r * 0.72))
-            ctx.stroke(p, with: .color(Theme.c(Theme.text)), style: StrokeStyle(lineWidth: max(2, size / 17), lineCap: .round))
+            p.move(to: CGPoint(x: c.x + cos(a) * cr * 0.3, y: c.y + sin(a) * cr * 0.3))
+            p.addLine(to: CGPoint(x: c.x + cos(a) * cr * 0.82, y: c.y + sin(a) * cr * 0.82))
+            ctx.stroke(p, with: .color(Theme.c(Theme.text)), style: StrokeStyle(lineWidth: max(2, size / 20), lineCap: .round))
         }
     }
 }

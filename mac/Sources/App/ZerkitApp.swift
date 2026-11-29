@@ -49,7 +49,7 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in PanelStack(size: geo.size) }
-        .frame(minWidth: 900, minHeight: 640)
+        .frame(minWidth: 900, minHeight: 560)
         .background(Theme.c(Theme.body))
         .ignoresSafeArea()
         .overlay { if let d = looper.dialog { DialogView(dialog: d) } }
@@ -62,16 +62,16 @@ struct RootView: View {
             window.title = ""
             // The playing panel opens below the looper: the window grows down to make room (as far as
             // the screen allows) and shrinks back when it closes, so the looper keeps its size.
-            looper.onNotePanel = { [weak window] open in
-                guard let window else { return }
-                var f = window.frame
-                let dh = open ? KeysArea.height : -KeysArea.height
-                if let screen = window.screen?.visibleFrame, open { f.size.height = min(f.height + dh, f.maxY - screen.minY) }
-                else { f.size.height += dh }
-                f.origin.y = window.frame.maxY - f.height
-                window.setFrame(f, display: true, animate: false)
-                Log.info("playing panel \(open ? "open" : "closed"): window \(Int(f.width)) x \(Int(f.height))")
+            // The window keeps the looper's proportions (its pads are square), so there's no blank
+            // space round it: held while a corner is dragged, fitted exactly when it's let go, and
+            // again when the playing panel opens or closes (the window grows; the looper keeps its size).
+            let fit = { [weak window, weak looper] in
+                guard let window, let looper else { return }
+                WindowFit.fit(window, keys: looper.notePanel)
             }
+            looper.onNotePanel = { _ in fit() }
+            NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { _ in fit() }
+            fit()
             if LaunchOptions.flag("--open-keys") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { looper.notePanel = true } }
             if let path = LaunchOptions.value("--snapshot") {
                 let looper = self.looper
@@ -92,6 +92,29 @@ struct RootView: View {
             }
         })
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Sizing the window to the looper.
+enum WindowFit {
+    /// The content height the looper needs at a width (and the width at a height).
+    static func height(width: CGFloat, keys: Bool) -> CGFloat {
+        PanelView.height(col: (width - 2 * PanelView.pad - 2 * PanelView.side - 9 * PanelView.gap) / 8) + (keys ? KeysArea.height : 0)
+    }
+
+    static func fit(_ window: NSWindow, keys: Bool) {
+        let content = window.contentRect(forFrameRect: window.frame)
+        var w = content.width, h = height(width: w, keys: keys)
+        // Too tall for the screen: as tall as it can be, and as wide as that allows.
+        if let screen = window.screen?.visibleFrame, h > content.maxY - screen.minY {
+            h = content.maxY - screen.minY
+            let col = (h - (keys ? KeysArea.height : 0) - PanelView.top - PanelView.pad - PanelView.rows - 7 * PanelView.gap) / 5
+            w = PanelView.width(col: col)
+        }
+        var f = window.frameRect(forContentRect: NSRect(x: content.minX, y: content.maxY - h, width: w, height: h))
+        f.origin.y = window.frame.maxY - f.height                 // the top stays where it is
+        if f != window.frame { window.setFrame(f, display: true) }
+        window.contentAspectRatio = NSSize(width: w, height: h)
     }
 }
 
