@@ -25,6 +25,8 @@ find_package(Threads REQUIRED)
 add_library(zerkit_core STATIC
   src/core.cpp
   src/capi.cpp
+  src/synth.cpp
+  src/fx.cpp
 )
 target_include_directories(zerkit_core PUBLIC include PRIVATE src)
 target_link_libraries(zerkit_core PUBLIC Threads::Threads)

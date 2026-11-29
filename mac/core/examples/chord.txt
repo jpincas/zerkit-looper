@@ -1,9 +1,16 @@
-# C major arpeggio into a held chord, then everything released.
-0.00  on 0 60 0.8
-0.25  on 0 64 0.8
-0.50  on 0 67 0.8
-0.75  on 0 72 0.8
-1.75  off 0 72
-1.75  gain 0.7
-2.00  alloff
-2.50  end
+# The synth: a held chord, an arpeggio from a "loop", then let go. Tracks 0 and 1.
+0.00  synth 0
+0.00  param 0 0 1        # saw on
+0.00  param 0 10 1       # sine on
+0.00  fx 0 35 1          # reverb on
+0.00  on 0 48 100
+0.00  on 0 55 100
+0.00  on 0 64 100
+0.50  play 0 72 110 0.2
+0.75  play 0 76 110 0.2
+1.00  play 0 79 110 0.2
+1.25  click 1
+1.75  off 0 48
+1.75  off 0 55
+1.75  off 0 64
+3.50  end
