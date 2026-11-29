@@ -70,6 +70,7 @@ struct RootView: View {
                 WindowFit.fit(window, keys: looper.notePanel)
             }
             looper.onNotePanel = { _ in fit() }
+            DisplayLink.shared.start(on: window.contentView, looper: looper)
             NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { _ in fit() }
             fit()
             if LaunchOptions.flag("--open-keys") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { looper.notePanel = true } }
@@ -93,6 +94,25 @@ struct RootView: View {
         })
         .preferredColorScheme(.dark)
     }
+}
+
+/// Drives the panel's moving parts in step with the screen: each frame is drawn for the moment it
+/// will be seen, so the playheads glide rather than step with a timer's jitter.
+final class DisplayLink: NSObject {
+    static let shared = DisplayLink()
+    private weak var looper: Looper?
+    private var link: CADisplayLink?
+
+    func start(on view: NSView?, looper: Looper) {
+        guard link == nil, let view else { return }
+        self.looper = looper
+        let l = view.displayLink(target: self, selector: #selector(frame(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+        looper.useDisplayLink()
+    }
+
+    @objc private func frame(_ l: CADisplayLink) { looper?.displayFrame(seen: l.targetTimestamp) }
 }
 
 /// Sizing the window to the looper.

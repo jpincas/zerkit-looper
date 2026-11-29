@@ -134,8 +134,21 @@ final class AudioOut: LooperOut {
 
     private var lastNow = 0.0
 
+    /// While a screen frame is drawn: the audio-clock time it will be seen at, so everything on it
+    /// is placed for that moment (smooth, whenever the drawing code happens to run).
+    var pinnedNow: Double?
+
+    /// The audio-clock time at a host time (the block's frame plus the time since its host time).
+    func audioTime(host t: Double) -> Double {
+        var frame: UInt64 = 0
+        var host = 0.0
+        zk_core_clock(core, &frame, &host)
+        return host > 0 ? Double(frame) / sampleRate + (t - host) : Double(frame) / sampleRate
+    }
+
     /// Seconds on the core's clock: the latest block's first frame, plus the time since.
     func now() -> Double {
+        if let p = pinnedNow { return p }
         var frame: UInt64 = 0
         var host = 0.0
         zk_core_clock(core, &frame, &host)

@@ -128,6 +128,16 @@ final class Looper: ObservableObject {
         engine.tick()
     }
 
+    /// A screen frame, from the display link: `seen` is the host time it will be on screen.
+    func displayFrame(seen: Double) {
+        audio.pinnedNow = audio.audioTime(host: seen)
+        displayFrame()
+        audio.pinnedNow = nil
+    }
+
+    /// The display link took over from the timer (in step with the screen).
+    func useDisplayLink() { frameTimer?.invalidate(); frameTimer = nil }
+
     private func displayFrame() {
         audio.poll { e in
             withUnsafeBytes(of: e.track_peak) { raw in

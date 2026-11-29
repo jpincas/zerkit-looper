@@ -75,7 +75,8 @@ private struct LiveLineRep: NSViewRepresentable {
             if let f = fraction() {
                 line.isHidden = false
                 line.backgroundColor = color().cgColor
-                let x = (inset + CGFloat(f) * (v.bounds.width - inset)).rounded()
+                let scale = v.window?.backingScaleFactor ?? 2
+                let x = ((inset + CGFloat(f) * (v.bounds.width - inset)) * scale).rounded() / scale
                 line.frame = CGRect(x: x, y: 0, width: width, height: v.bounds.height)
             } else {
                 line.isHidden = true

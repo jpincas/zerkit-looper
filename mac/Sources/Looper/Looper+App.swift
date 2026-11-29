@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ZerkitCore
 
 private var boards: [ObjectIdentifier: (SynthBoard, FxBoard)] = [:]
 
